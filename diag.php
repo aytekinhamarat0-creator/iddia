@@ -33,6 +33,10 @@ if (($_POST['test'] ?? '') === 'liveodds') {
 if (($_POST['test'] ?? '') === 'sync') { @set_time_limit(600); $t0 = microtime(true); $o['sync'] = Sync::tick(true); $o['sync_sec'] = round(microtime(true) - $t0, 1); $o['used_after'] = Api::used();
     $o['db_after'] = ['fx_7gun' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]), 'fx_oranli' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
         'canli' => (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')"), 'xodds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=?', [date('Y-m-d')]), 'xornek' => DB::val('SELECT xodds FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=? LIMIT 1', [date('Y-m-d')]), 'lig' => (int)DB::val('SELECT COUNT(DISTINCT league_code) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')])];
+    $o['signal_log'] = DB::all('SELECT kind, COUNT(*) n, SUM(result IS NULL) acik FROM signal_log GROUP BY kind');
+    $o['eksik_dosya'] = array_map('basename', glob(STORAGE . '/cache/inj_*.json') ?: []);
+    $sg1 = Signals::day(date('Y-m-d', strtotime('+1 day')));
+    $o['ornek'] = array_map(fn($x) => "{$x['home']}-{$x['away']} | {$x['m']} p" . round($x['p'] * 100) . ' lb' . round($x['lb'] * 100) . ' ne' . $x['ne'] . ' ev' . ($x['ev'] === null ? '-' : round($x['ev'] * 100)) . ' ' . json_encode($x['c']) . ($x['inj'] ? ' ' . $x['inj'] : ''), array_slice($sg1['list'] ?? [], 0, 12));
     foreach ([0, 1, 2] as $i) { $dd = date('Y-m-d', strtotime("+$i day")); $sg = Signals::day($dd); $o['sinyal'][$dd] = $sg ? count($sg['list']) . ' sinyal / ' . $sg['fixtures'] . ' maç @' . substr($sg['at'], 11, 5) : 'yok'; } }
 if (($_POST['test'] ?? '') === '1' && $key !== '' && $key !== 'demo') {
     $call = function (string $path, array $p) use ($key) {
