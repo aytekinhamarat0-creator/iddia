@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+ini_set('serialize_precision', '-1'); // JSON'da 1.28 gibi kısa ondalık
 
 define('ROOT', dirname(__DIR__));
 define('SRC', ROOT . '/src');
