@@ -15,10 +15,3 @@ cPanel → Dosya Yöneticisi → zip'i yükle → Ayıkla → `install.php` aç.
 2. Yönetim → Genel & API → API-Football anahtarı ve planını gir.
 3. Yönetim sayfasındaki cron komutunu cPanel → Cron Jobs'a ekle (her 5 dakika).
 4. Üyeler → davet kodu oluştur, linki paylaş.
-
-## Ücretsiz fikstür/sonuç: openfootball
-- Kaynak: github.com/openfootball/football.json (CC0, anahtar gerekmez). Oran içermez.
-- Sistem her aktif ligi 12 saatte bir kendiliğinden çeker (cron veya site ziyareti tetikler). Yönetim → Veri sayfasından elle de çekebilir, otomatiği kapatabilirsin.
-- Oynanmış maçlar arşive eklenir; football-data arşivinde zaten olan maçların yalnız eksik skorları tamamlanır, oranlara dokunulmaz.
-- Önümüzdeki 7 günün maçları listeye düşer. Oranı olmayan maçı tabloda seçince iddaa oranlarını elle yazarsın.
-- API-Football aynı maçı getirince openfootball kopyası otomatik silinir.

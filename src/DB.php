@@ -68,6 +68,16 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v3: openfootball kaldırıldı — ondan gelen fikstür, sonuç ve ayarları bir kez temizle
+        if (!self::val("SELECT v FROM settings WHERE k = 'cleanup_v3'")) {
+            self::pdo()->exec('DELETE FROM fixtures WHERE api_id < 0');
+            self::pdo()->exec('DELETE FROM matches WHERE o1 IS NULL AND ox IS NULL AND o2 IS NULL AND oov IS NULL AND hs IS NULL AND hc IS NULL AND hy IS NULL');
+            self::pdo()->exec("DELETE FROM settings WHERE k = 'of_on' OR k LIKE 'of_at_%' OR k LIKE 'of_err_%'");
+            self::pdo()->exec('DELETE FROM teams WHERE id NOT IN (SELECT home_id FROM matches UNION SELECT away_id FROM matches UNION SELECT home_id FROM fixtures WHERE home_id IS NOT NULL UNION SELECT away_id FROM fixtures WHERE away_id IS NOT NULL)');
+            self::pdo()->exec('DELETE FROM team_aliases WHERE team_id NOT IN (SELECT id FROM teams)');
+            @unlink(dirname(__DIR__) . '/src/OpenFootball.php');
+            self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('cleanup_v3', '1')");
+        }
         $idx = ['ix_m_odds ON matches (o1, o2)', 'ix_m_home ON matches (home_id, match_date)', 'ix_m_away ON matches (away_id, match_date)',
                 'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)'];
         foreach ($idx as $i) {

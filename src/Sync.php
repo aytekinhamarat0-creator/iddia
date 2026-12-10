@@ -11,7 +11,6 @@ final class Sync
     public static function tick(bool $force = false): array
     {
         $log = [];
-        if ($of = OpenFootball::tick()) $log[] = $of;
         if (!Api::ready()) return array_merge($log, ['API anahtarı yok']);
         [$fx, $lv] = self::PACE[Api::plan()];
         try {
@@ -28,7 +27,6 @@ final class Sync
             setting_set('last_error', date('d.m H:i') . ' · ' . $e->getMessage());
             $log[] = 'Hata: ' . $e->getMessage();
         }
-        OpenFootball::dedupe();
         $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
         return $log;
     }

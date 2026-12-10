@@ -104,7 +104,7 @@ case 'sheet':
     } else {
         $id = (int)($_GET['id'] ?? 0);
         $f = $id ? DB::one('SELECT * FROM fixtures WHERE api_id=?', [$id]) : ($list[0] ?? null);
-        // Oranı olmayan maç (ör. openfootball fikstürü): oranlar elle girilir
+        // Oranı henüz gelmemiş maç: oranlar elle girilir
         if ($f && empty($f['o1']) && isset($_GET['o1'])) {
             $num = fn($k) => (float)str_replace(',', '.', (string)($_GET[$k] ?? ''));
             foreach (['o1', 'ox', 'o2', 'oov', 'oun'] as $k) $f[$k] = $num($k) ?: null;
@@ -178,7 +178,6 @@ case 'admin':
 
 case 'admin_data':
     Auth::requireAdmin();
-    if ($post && ($_POST['act'] ?? '') === 'of_toggle') { setting_set('of_on', setting('of_on', '1') === '1' ? '0' : '1'); redirect(url('admin_data')); }
     if ($post && isset($_FILES['csv'])) {
         $lg = (string)($_POST['league'] ?? ''); $se = (string)($_POST['season'] ?? '');
         if (!isset(leagues(false)[$lg]) || !in_array($se, season_list(20), true) || $_FILES['csv']['error'] !== UPLOAD_ERR_OK) flash('Dosya, lig veya sezon geçersiz', 'err');
@@ -194,11 +193,6 @@ case 'admin_import':
     $lg = (string)($_POST['league'] ?? ''); $se = (string)($_POST['season'] ?? '');
     if (!$post || !isset(leagues(false)[$lg]) || !in_array($se, season_list(20), true)) json_out(['ok' => false, 'msg' => 'Geçersiz istek']);
     try {
-        if (($_POST['src'] ?? 'fd') === 'of') {
-            if (!OpenFootball::supported($lg)) json_out(['ok' => false, 'msg' => 'Bu lig openfootball\'da yok']);
-            [$n, $u, $x, $m] = OpenFootball::import(Importer::fetch(OpenFootball::url($lg, $se)), $lg, $se);
-            json_out(['ok' => true, 'msg' => "$n yeni sonuç, $u tamamlandı, $x fikstür" . ($m ? ", $m yeni takım adı" : '')]);
-        }
         [$n, $u] = Importer::import(Importer::fetch(Importer::url($lg, $se)), $lg, $se); json_out(['ok' => true, 'msg' => "$n yeni, $u güncel"]);
     }
     catch (Throwable $e) { json_out(['ok' => false, 'msg' => $e->getMessage()]); }
