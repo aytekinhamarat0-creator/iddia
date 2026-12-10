@@ -19,6 +19,8 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'livesig') { @set_time_limit(300); setting_set('sync_lodds', '2000-01-01'); $o['ls_tick'] = LiveSignals::tick(); $L = LiveSignals::get();
+    $o['ls_sample'] = array_map(fn($x) => "{$x['home']} {$x['gh']}-{$x['ga']} {$x['away']} {$x['min']} | {$x['m']} %" . round($x['p'] * 100) . " {$x['src']} " . ($x['odd'] ?? '-'), array_slice($L['list'], 0, 25)); }
 if (($_POST['test'] ?? '') === 'liveodds') {
     $j = Api::get('/odds/live', []);
     $o['lo_results'] = $j['results'] ?? null; $o['lo_errors'] = $j['errors'] ?? null;

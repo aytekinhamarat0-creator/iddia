@@ -608,3 +608,9 @@ html[data-theme=dark]{--live:#fb7185}
 .fs-r.goal{animation:fsgoal 3s ease-out}
 @keyframes fsgoal{0%,40%{background:color-mix(in srgb,var(--live) 14%,transparent)}}
 .fs-empty{margin:0;padding:24px;text-align:center;color:var(--mut);font-size:13.5px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r)}
+/* canlı sinyaller */
+.lsig .sig-h{background:#1f0a12}
+html[data-theme=dark] .lsig .sig-h{background:#2a0d17}
+.sig-k.lv{color:#fb7185}
+.ls-sc{display:inline-block;padding:0 5px;border-radius:4px;background:var(--live);color:#fff;font-size:12px;font-weight:800;margin:0 2px}
+.ls-min{color:var(--live);font-weight:700}

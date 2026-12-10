@@ -151,3 +151,20 @@ document.addEventListener('click',function(e){
   }
   setInterval(function(){if(document.hidden)return;fetch('index.php?p=live_feed',{credentials:'same-origin'}).then(function(r){return r.json()}).then(upd).catch(function(){})},30000);
 })();
+/* Canlı sinyaller: 30 sn'de bir yenile, filtreyi koru */
+(function(){
+  if(!document.getElementById('lsig'))return;
+  var st={p:'0.9',o:'0'};try{st=Object.assign(st,JSON.parse(localStorage.getItem('lsigf')||'{}'))}catch(e){}
+  function run(){
+    var box=document.getElementById('lsig');if(!box)return;var rows=box.querySelectorAll('.ls-r'),n=0,fx={};
+    [].forEach.call(rows,function(r){var ok=+r.dataset.p>=+st.p-1e-9&&(!+st.o||+r.dataset.o>=+st.o-1e-9);r.classList.toggle('hid',!ok);if(ok){n++;fx[r.dataset.fid]=1}});
+    var T=document.getElementById('lsT');if(T&&rows.length)T.textContent=n?n+' anlık sinyal · '+Object.keys(fx).length+' maç':'Filtreye uyan canlı sinyal yok';
+    var N=document.getElementById('lsN');if(N)N.hidden=!!n||!rows.length;
+    box.querySelectorAll('#lsgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){b.classList.toggle('on',b.dataset.v===String(st[c.dataset.k]))})});
+    try{localStorage.setItem('lsigf',JSON.stringify(st))}catch(e){}
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest('#lsgf button');if(!b)return;st[b.parentNode.dataset.k]=b.dataset.v;run()});
+  run();
+  setInterval(function(){if(document.hidden)return;fetch('index.php?p=live_sig',{credentials:'same-origin'}).then(function(r){return r.text()}).then(function(h){
+    var box=document.getElementById('lsig');if(!box||h.indexOf('id="lsig"')<0)return;var t=document.createElement('div');t.innerHTML=h;box.replaceWith(t.firstElementChild);run()}).catch(function(){})},30000);
+})();

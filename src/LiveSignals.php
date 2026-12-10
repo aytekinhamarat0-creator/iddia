@@ -1,0 +1,157 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Canlı sinyaller: oynanan her maç için dakika, skor ve kırmızı kartlara göre kalan sürenin
+ * gol beklentisi (maç öncesi orandan çıkarılan Poisson) hesaplanır; ikinci yarıda arşivden
+ * "aynı ilk yarı skoru + benzer oran" maçlarının sonuçlarıyla harmanlanır.
+ * Canlı oranlar (/odds/live) 2 dakikada bir çekilir.
+ */
+final class LiveSignals
+{
+    public const STORE_P = 0.80;
+    public const SHOW_P = 0.90;
+    private const ODDS_EVERY = 120;
+    private const LIVE = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT'];
+
+    private static function file(): string { return STORAGE . '/cache/live_sig.json'; }
+
+    public static function get(): array
+    {
+        $d = is_file(self::file()) ? json_decode((string)file_get_contents(self::file()), true) : null;
+        return is_array($d) ? $d : ['at' => null, 'list' => [], 'n' => 0];
+    }
+
+    /** Canlı oranları çek (her 2 dk) ve sinyalleri yeniden hesapla */
+    public static function tick(): ?string
+    {
+        $fetched = 0;
+        if (Sync::allLeagues() && strtotime((string)setting('sync_lodds', '2000-01-01')) < time() - self::ODDS_EVERY) {
+            setting_set('sync_lodds', date('Y-m-d H:i:s'));
+            $j = Api::get('/odds/live', []);
+            foreach ($j['response'] ?? [] as $r) {
+                $id = (int)($r['fixture']['id'] ?? 0);
+                if (!$id) continue;
+                $lo = self::parseOdds($r['odds'] ?? []);
+                if ($lo) { DB::update('fixtures', ['lodds' => json_encode($lo, JSON_UNESCAPED_UNICODE), 'lodds_at' => date('Y-m-d H:i:s')], 'api_id=?', [$id]); $fetched++; }
+            }
+        }
+        $d = self::build();
+        return 'Canlı sinyal: ' . count($d['list']) . ' (' . $d['n'] . ' maç' . ($fetched ? ", $fetched canlı oran" : '') . ')';
+    }
+
+    /** Canlı bahis pazarları → seçenek etiketi => oran (askıdakiler hariç) */
+    public static function parseOdds(array $bets): array
+    {
+        $out = []; $ln = fn($h) => str_replace('.', ',', rtrim(rtrim(number_format((float)$h, 1, '.', ''), '0'), '.'));
+        foreach ($bets as $b) {
+            $n = strtolower(trim((string)($b['name'] ?? '')));
+            foreach ($b['values'] ?? [] as $v) {
+                if (!empty($v['suspended'])) continue;
+                $val = (string)($v['value'] ?? ''); $odd = (float)($v['odd'] ?? 0); $h = $v['handicap'] ?? null;
+                if ($odd <= 1) continue;
+                $k = null;
+                if ($n === 'fulltime result') $k = ['Home' => 'MS 1', 'Draw' => 'MS X', 'Away' => 'MS 2'][$val] ?? null;
+                elseif ($n === 'double chance') $k = ['Home/Draw' => '1-X', 'Draw/Away' => 'X-2', 'Home/Away' => '1-2', '1X' => '1-X', 'X2' => 'X-2', '12' => '1-2'][$val] ?? null;
+                elseif ($n === 'both teams to score') $k = ['Yes' => 'KG Var', 'No' => 'KG Yok'][$val] ?? null;
+                elseif ($n === 'match goals' && $h !== null && fmod((float)$h, 1.0) == 0.5) $k = $ln($h) . ' ' . ($val === 'Over' ? 'Üst' : 'Alt');
+                if ($k !== null) $out[$k] = $odd;
+            }
+        }
+        return $out;
+    }
+
+    /** Maç öncesi orandan (1-X-2 ve 2,5) ev/dep gol beklentisi */
+    public static function lambdas(array $f): ?array
+    {
+        if (!empty($f['lam_h']) && !empty($f['lam_a'])) return [(float)$f['lam_h'], (float)$f['lam_a']];
+        if (empty($f['o1']) || empty($f['o2']) || empty($f['ox'])) return null;
+        $s = 1 / $f['o1'] + 1 / $f['ox'] + 1 / $f['o2'];
+        $p1 = 1 / $f['o1'] / $s; $p2 = 1 / $f['o2'] / $s;
+        $po = null;
+        if (!empty($f['oov']) && !empty($f['oun'])) { $t = 1 / $f['oov'] + 1 / $f['oun']; $po = 1 / $f['oov'] / $t; }
+        $best = [1.4, 1.1]; $err = INF;
+        for ($h = 0.2; $h <= 3.6; $h += 0.1) for ($a = 0.2; $a <= 3.6; $a += 0.1) {
+            [$w, , $l, $ov] = self::fullMarkets($h, $a);
+            $e = ($w - $p1) ** 2 + ($l - $p2) ** 2 + ($po === null ? 0 : ($ov - $po) ** 2);
+            if ($e < $err) { $err = $e; $best = [$h, $a]; }
+        }
+        if ((int)$f['api_id'] > 0) DB::update('fixtures', ['lam_h' => round($best[0], 2), 'lam_a' => round($best[1], 2)], 'api_id=?', [(int)$f['api_id']]);
+        return $best;
+    }
+
+    private static function fullMarkets(float $h, float $a): array
+    {
+        $w = $d = $l = $ov = 0.0;
+        for ($i = 0; $i <= 8; $i++) { $pi = GoalModel::pois($h, $i); for ($j = 0; $j <= 8; $j++) { $p = $pi * GoalModel::pois($a, $j);
+            if ($i > $j) $w += $p; elseif ($i === $j) $d += $p; else $l += $p; if ($i + $j > 2) $ov += $p; } }
+        return [$w, $d, $l, $ov];
+    }
+
+    /** Kalan sürenin gol payı (ikinci yarı biraz daha gollü) */
+    private static function remaining(array $f): float
+    {
+        $m = (int)$f['minute'];
+        if ($f['status'] === 'HT') return 0.56;
+        if ($f['status'] === '1H') return max(0.0, (45 - min($m, 45)) / 45) * 0.44 + 0.56 + 0.02;
+        if ($f['status'] === '2H') return max(0.0, (90 - min($m, 90)) / 45) * 0.56 + 0.03;
+        return 0.0; // uzatma / penaltı: sinyal yok
+    }
+
+    /** Arşiv: benzer oran + aynı ilk yarı skoru → maç sonu dağılımı */
+    private static function archive(array $f): ?array
+    {
+        if (!in_array($f['status'], ['HT', '2H'], true) || $f['hth'] === null) return null;
+        $rows = array_filter(Sheet::rows($f, Sheet::options(['d' => '0.20'], $f), 3000), fn($m) => (int)$m['hthg'] === (int)$f['hth'] && (int)$m['htag'] === (int)$f['hta']);
+        return count($rows) >= 30 ? array_values($rows) : null;
+    }
+
+    public static function build(): array
+    {
+        $fx = DB::all('SELECT * FROM fixtures WHERE status IN (' . DB::in(self::LIVE) . ')', self::LIVE);
+        $list = [];
+        foreach ($fx as $f) {
+            $rem = self::remaining($f);
+            if ($rem <= 0.03) continue;
+            $lam = self::lambdas($f);
+            if (!$lam) continue;
+            $gh = (int)$f['gh']; $ga = (int)$f['ga'];
+            $rh = (int)($f['red_h'] ?? 0); $ra = (int)($f['red_a'] ?? 0);
+            $lh = $lam[0] * $rem * (0.72 ** $rh) * (1.12 ** $ra);
+            $la = $lam[1] * $rem * (0.72 ** $ra) * (1.12 ** $rh);
+            // kalan gol dağılımı → nihai skor olasılıkları
+            $P = [];
+            for ($i = 0; $i <= 7; $i++) { $pi = GoalModel::pois($lh, $i); for ($j = 0; $j <= 7; $j++) $P[] = [$gh + $i, $ga + $j, $pi * GoalModel::pois($la, $j)]; }
+            $tot = array_sum(array_column($P, 2));
+            $pr = fn(callable $c) => array_sum(array_map(fn($x) => $c($x[0], $x[1]) ? $x[2] : 0, $P)) / $tot;
+            $mk = [
+                'MS 1' => fn($h, $a) => $h > $a, 'MS X' => fn($h, $a) => $h === $a, 'MS 2' => fn($h, $a) => $h < $a,
+                '1-X' => fn($h, $a) => $h >= $a, 'X-2' => fn($h, $a) => $h <= $a, '1-2' => fn($h, $a) => $h !== $a,
+            ];
+            if (!($gh && $ga)) { $mk['KG Var'] = fn($h, $a) => $h > 0 && $a > 0; $mk['KG Yok'] = fn($h, $a) => !($h > 0 && $a > 0); }
+            $t0 = $gh + $ga;
+            for ($k = 0; $k <= 1; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Üst"] = fn($h, $a) => $h + $a > $L; }
+            for ($k = 0; $k <= 2; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Alt"] = fn($h, $a) => $h + $a < $L; }
+            $arch = self::archive($f);
+            $lo = $f['lodds'] ? (json_decode($f['lodds'], true) ?: []) : [];
+            foreach ($mk as $lb => $c) {
+                $p = $pr($c); $src = 'model'; $n = null;
+                if ($arch) {
+                    $hit = count(array_filter($arch, fn($m) => $c((int)$m['fthg'], (int)$m['ftag'])));
+                    $pa = $hit / count($arch);
+                    $w = $f['status'] === 'HT' ? 0.5 : max(0.2, 0.5 - ((int)$f['minute'] - 45) / 100); // dakika ilerledikçe model ağırlığı artar
+                    $p = (1 - $w) * $p + $w * $pa; $src = 'model+arşiv'; $n = count($arch);
+                }
+                if ($p < self::STORE_P || $p > 0.995) continue; // kesinleşmiş gibi olanları gösterme
+                $list[] = ['fid' => (int)$f['api_id'], 'home' => $f['home_name'], 'away' => $f['away_name'], 'league' => league_name($f['league_code'], $f),
+                    'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $lo[$lb] ?? null, 'src' => $src, 'n' => $n,
+                    'red' => $rh + $ra];
+            }
+        }
+        usort($list, fn($a, $b) => [$b['p'], $b['odd'] ?? 0] <=> [$a['p'], $a['odd'] ?? 0]);
+        $d = ['at' => date('Y-m-d H:i:s'), 'n' => count($fx), 'list' => $list];
+        @mkdir(STORAGE . '/cache', 0755, true);
+        file_put_contents(self::file(), json_encode($d, JSON_UNESCAPED_UNICODE));
+        return $d;
+    }
+}

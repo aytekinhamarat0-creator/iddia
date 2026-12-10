@@ -45,7 +45,10 @@ final class Sync
                 DB::q("DELETE FROM odds_history WHERE fixture_id IN (SELECT api_id FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?)", [$old]);
                 DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ? AND api_id NOT IN (SELECT fixture_id FROM favorites)", [$old]);
             }
-            if (self::liveWindow() && self::due('sync_live', $lv)) $log[] = 'Canlı: ' . self::live() . ' maç';
+            if (self::liveWindow() && self::due('sync_live', $lv)) {
+                $log[] = 'Canlı: ' . self::live() . ' maç';
+                try { $log[] = LiveSignals::tick(); } catch (Throwable $e) { $log[] = 'Canlı sinyal: ' . $e->getMessage(); }
+            }
         } catch (Throwable $e) {
             setting_set('last_error', date('d.m H:i') . ' · ' . $e->getMessage());
             $log[] = 'Hata: ' . $e->getMessage();

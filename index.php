@@ -10,7 +10,7 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     Auth::requireUser();
     Auth::touch();
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
-    if (in_array($p, ['home', 'sheet', 'today', 'matches', 'match', 'odds_feed', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
+    if (in_array($p, ['home', 'live_sig', 'sheet', 'today', 'matches', 'match', 'odds_feed', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
         // Güncellemeyi sayfa kullanıcıya gönderildikten SONRA yap; kimse beklemesin
         register_shutdown_function(function () {
@@ -153,7 +153,8 @@ case 'home':
     foreach ($days as $x) { $sd = Signals::day($x); $sigN[$x] = $sd ? count(array_filter($sd['list'], fn($r) => $r['p'] >= Signals::MIN_P)) : null; }
     $favAll = [];
     foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
-    view('home', compact('days', 'gd', 'sig', 'sigN', 'favAll'));
+    $live = LiveSignals::get();
+    view('home', compact('days', 'gd', 'sig', 'sigN', 'favAll', 'live'));
     break;
 
 case 'matches':
@@ -182,6 +183,13 @@ case 'favorites':
     $all = Favorites::list((int)Auth::user()['id']);
     view('favorites', compact('all', 'tab'));
     break;
+
+case 'live_sig':
+    // Sinyaller sayfasındaki canlı blok (30 sn'de bir yenilenir)
+    $live = LiveSignals::get();
+    header('Content-Type: text/html; charset=utf-8');
+    require ROOT . '/views/_live_signals.php';
+    exit;
 
 case 'live_feed':
     // Ana sayfa (maç listesi) canlı güncelleme: durum, dakika, skor
