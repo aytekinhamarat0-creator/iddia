@@ -4,7 +4,7 @@ declare(strict_types=1);
 define('ROOT', dirname(__DIR__));
 define('SRC', ROOT . '/src');
 define('STORAGE', ROOT . '/storage');
-define('VERSION', '2.0.0');
+define('VERSION', '2.1.0');
 const SCHEMA_VERSION = 5;
 
 date_default_timezone_set('Europe/Istanbul');
