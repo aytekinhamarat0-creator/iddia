@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/src/bootstrap.php';
 
-$p = preg_replace('/[^a-z_]/', '', (string)($_GET['p'] ?? 'sheet')) ?: 'sheet';
+$p = preg_replace('/[^a-z_]/', '', (string)($_GET['p'] ?? 'home')) ?: 'home';
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post) csrf_check();
 
@@ -10,7 +10,7 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     Auth::requireUser();
     Auth::touch();
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
-    if (in_array($p, ['sheet', 'today', 'matches', 'match', 'odds_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
+    if (in_array($p, ['home', 'board', 'sheet', 'today', 'matches', 'match', 'odds_feed', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
         // Güncellemeyi sayfa kullanıcıya gönderildikten SONRA yap; kimse beklemesin
         register_shutdown_function(function () {
@@ -21,6 +21,48 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
             try { Sync::tick(); } catch (Throwable $e) { /* sessiz */ }
         });
     }
+}
+
+function sheet_data(): array
+{
+    // Gün seçimi: canlı, bugün ve önümüzdeki günler (en fazla 1 hafta)
+    $g = (string)($_GET['g'] ?? '');
+    $days = [];
+    for ($i = 0; $i < Sync::DAYS; $i++) $days[] = date('Y-m-d', strtotime("+$i day"));
+    $liveSql = "status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')";
+    $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE $liveSql");
+    if (isset($_GET['id']) && $g === '' && ($kf = DB::one('SELECT kickoff, status FROM fixtures WHERE api_id=?', [(int)$_GET['id']]))) $g = is_live($kf) ? 'live' : substr($kf['kickoff'], 0, 10);
+    if ($g !== 'live' && !in_array($g, $days, true)) $g = $days[0];
+    $list = $g === 'live'
+        ? DB::all("SELECT * FROM fixtures WHERE $liveSql ORDER BY (o1 IS NULL), kickoff")
+        : DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO') ORDER BY (o1 IS NULL), kickoff",
+            [$g === $days[0] ? date('Y-m-d H:i:s', strtotime('-3 hours')) : "$g 00:00:00", "$g 23:59:59"]);
+    $counts = [];
+    foreach (DB::all("SELECT substr(kickoff,1,10) d, COUNT(*) n FROM fixtures WHERE kickoff BETWEEN ? AND ? AND o1 IS NOT NULL AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO') GROUP BY substr(kickoff,1,10)", [$days[0] . ' 00:00:00', end($days) . ' 23:59:59']) as $r) $counts[$r['d']] = (int)$r['n'];
+    $manual = isset($_GET['o1']) && !isset($_GET['id']);
+    if ($manual) {
+        $num = fn($k) => (float)str_replace(',', '.', (string)($_GET[$k] ?? ''));
+        $f = ['api_id' => 0, 'league_code' => '', 'kickoff' => '', 'home_name' => 'Elle girilen', 'away_name' => 'oranlar', 'status' => 'NS',
+              'o1' => $num('o1') ?: null, 'ox' => $num('ox') ?: null, 'o2' => $num('o2') ?: null, 'oov' => $num('oov') ?: null, 'oun' => $num('oun') ?: null, 'oby' => null, 'obn' => null];
+    } else {
+        $id = (int)($_GET['id'] ?? 0);
+        $f = $id ? DB::one('SELECT * FROM fixtures WHERE api_id=?', [$id]) : ($list[0] ?? null);
+        // Oranı henüz gelmemiş maç: oranlar elle girilir
+        if ($f && empty($f['o1']) && isset($_GET['o1'])) {
+            $num = fn($k) => (float)str_replace(',', '.', (string)($_GET[$k] ?? ''));
+            foreach (['o1', 'ox', 'o2', 'oov', 'oun'] as $k) $f[$k] = $num($k) ?: null;
+            $f['typed'] = true;
+        }
+    }
+    $o = Sheet::options($_GET, $f);
+    $rows = $f && !empty($f['o1']) ? Sheet::rows($f, $o) : [];
+    $sum = Sheet::summary($rows);
+    $mv = OddsMove::of($list);
+    $favs = $f && !$manual && (int)$f['api_id'] > 0 ? Favorites::of((int)Auth::user()['id'], (int)$f['api_id']) : null;
+    $sig = Signals::day($g === 'live' ? $days[0] : $g);
+    $favAll = [];
+    foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
+    return compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts', 'favs', 'sig', 'favAll');
 }
 
 /** Bir günün (ya da canlı) maçları + analizleri. Uzman analizi yalnız arşivi olan liglerde. */
@@ -78,10 +120,7 @@ case 'today':
     break;
 
 case 'matches':
-    $day = ($_GET['d'] ?? '') === 'live' ? 'live' : (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['d'] ?? '')) ? $_GET['d'] : date('Y-m-d'));
-    $rows = day_data($day);
-    view('matches', compact('rows', 'day'));
-    break;
+    redirect(url('home', ($_GET['d'] ?? '') === 'live' ? ['f' => 'live'] : ['d' => $_GET['d'] ?? null]));
 
 case 'match':
     $f = DB::one('SELECT * FROM fixtures WHERE api_id=?', [(int)($_GET['id'] ?? 0)]);
@@ -101,44 +140,26 @@ case 'match':
     break;
 
 case 'sheet':
-    // Gün seçimi: canlı, bugün ve önümüzdeki günler (en fazla 1 hafta)
-    $g = (string)($_GET['g'] ?? '');
-    $days = [];
-    for ($i = 0; $i < Sync::DAYS; $i++) $days[] = date('Y-m-d', strtotime("+$i day"));
-    $liveSql = "status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')";
-    $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE $liveSql");
-    if (isset($_GET['id']) && $g === '' && ($kf = DB::one('SELECT kickoff, status FROM fixtures WHERE api_id=?', [(int)$_GET['id']]))) $g = is_live($kf) ? 'live' : substr($kf['kickoff'], 0, 10);
-    if ($g !== 'live' && !in_array($g, $days, true)) $g = $days[0];
-    $list = $g === 'live'
-        ? DB::all("SELECT * FROM fixtures WHERE $liveSql ORDER BY (o1 IS NULL), kickoff")
-        : DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO') ORDER BY (o1 IS NULL), kickoff",
-            [$g === $days[0] ? date('Y-m-d H:i:s', strtotime('-3 hours')) : "$g 00:00:00", "$g 23:59:59"]);
-    $counts = [];
-    foreach (DB::all("SELECT substr(kickoff,1,10) d, COUNT(*) n FROM fixtures WHERE kickoff BETWEEN ? AND ? AND o1 IS NOT NULL AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO') GROUP BY substr(kickoff,1,10)", [$days[0] . ' 00:00:00', end($days) . ' 23:59:59']) as $r) $counts[$r['d']] = (int)$r['n'];
-    $manual = isset($_GET['o1']) && !isset($_GET['id']);
-    if ($manual) {
-        $num = fn($k) => (float)str_replace(',', '.', (string)($_GET[$k] ?? ''));
-        $f = ['api_id' => 0, 'league_code' => '', 'kickoff' => '', 'home_name' => 'Elle girilen', 'away_name' => 'oranlar', 'status' => 'NS',
-              'o1' => $num('o1') ?: null, 'ox' => $num('ox') ?: null, 'o2' => $num('o2') ?: null, 'oov' => $num('oov') ?: null, 'oun' => $num('oun') ?: null, 'oby' => null, 'obn' => null];
-    } else {
-        $id = (int)($_GET['id'] ?? 0);
-        $f = $id ? DB::one('SELECT * FROM fixtures WHERE api_id=?', [$id]) : ($list[0] ?? null);
-        // Oranı henüz gelmemiş maç: oranlar elle girilir
-        if ($f && empty($f['o1']) && isset($_GET['o1'])) {
-            $num = fn($k) => (float)str_replace(',', '.', (string)($_GET[$k] ?? ''));
-            foreach (['o1', 'ox', 'o2', 'oov', 'oun'] as $k) $f[$k] = $num($k) ?: null;
-            $f['typed'] = true;
-        }
+    view('sheet', sheet_data());
+    break;
+
+case 'board':
+    view('board', sheet_data());
+    break;
+
+case 'home':
+    $d = (string)($_GET['d'] ?? date('Y-m-d'));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $d < date('Y-m-d', strtotime('-1 day')) || $d > date('Y-m-d', strtotime('+' . (Sync::DAYS - 1) . ' days'))) $d = date('Y-m-d');
+    $fx = DB::all('SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? ORDER BY kickoff, api_id', ["$d 00:00:00", "$d 23:59:59"]);
+    if ($d === date('Y-m-d')) { // dünden sarkan canlı maçlar da görünsün
+        $ids = array_column($fx, 'api_id');
+        foreach (DB::all("SELECT * FROM fixtures WHERE kickoff < ? AND status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')", ["$d 00:00:00"]) as $x) if (!in_array($x['api_id'], $ids)) array_unshift($fx, $x);
     }
-    $o = Sheet::options($_GET, $f);
-    $rows = $f && !empty($f['o1']) ? Sheet::rows($f, $o) : [];
-    $sum = Sheet::summary($rows);
-    $mv = OddsMove::of($list);
-    $favs = $f && !$manual && (int)$f['api_id'] > 0 ? Favorites::of((int)Auth::user()['id'], (int)$f['api_id']) : null;
-    $sig = Signals::day($g === 'live' ? $days[0] : $g);
+    $sig = $d >= date('Y-m-d') ? Signals::day($d) : null;
     $favAll = [];
     foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
-    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts', 'favs', 'sig', 'favAll'));
+    $gd = $d; $days = [date('Y-m-d')];
+    view('home', compact('fx', 'd', 'sig', 'favAll', 'gd', 'days'));
     break;
 
 case 'fav':
@@ -156,6 +177,14 @@ case 'favorites':
     $all = Favorites::list((int)Auth::user()['id']);
     view('favorites', compact('all', 'tab'));
     break;
+
+case 'live_feed':
+    // Ana sayfa (maç listesi) canlı güncelleme: durum, dakika, skor
+    $out = [];
+    foreach (DB::all("SELECT api_id, gh, ga, hth, hta, status, minute FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT') OR (kickoff BETWEEN ? AND ?)",
+        [date('Y-m-d H:i:s', strtotime('-4 hours')), date('Y-m-d H:i:s', strtotime('+10 minutes'))]) as $r)
+        $out[$r['api_id']] = [$r['status'], $r['gh'], $r['ga'], is_live($r) ? live_label($r) : null, $r['hth'], $r['hta']];
+    json_out(['t' => date('H:i'), 'l' => $out]);
 
 case 'odds_feed':
     $fx = OddsMove::bulletin((int)min(6, max(1, (int)($_GET['days'] ?? 1))));

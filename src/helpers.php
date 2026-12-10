@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function h($s): string { return htmlspecialchars((string)($s ?? ''), ENT_QUOTES, 'UTF-8'); }
 
-function url(string $page = 'sheet', array $q = []): string
+function url(string $page = 'home', array $q = []): string
 {
     $q = array_filter(['p' => $page] + $q, fn($v) => $v !== null && $v !== '' && $v !== []);
     return 'index.php?' . http_build_query($q);

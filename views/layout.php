@@ -1,13 +1,13 @@
 <?php
 $site = setting('site_name', 'OranLab');
 $me = Auth::user();
-$cur = ['match' => 'matches', 'admin/index' => 'admin', 'admin/data' => 'admin', 'admin/teams' => 'admin', 'admin/settings' => 'admin', 'admin/members' => 'admin_members'][$view] ?? $view;
+$cur = ['match' => 'home', 'admin/index' => 'admin', 'admin/data' => 'admin', 'admin/teams' => 'admin', 'admin/settings' => 'admin', 'admin/members' => 'admin_members'][$view] ?? $view;
 $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE')");
-$main = ['sheet' => ['Tablo', 'grid'], 'favorites' => ['Favorilerim', 'star'], 'matches' => ['Maçlar', 'list'], 'today' => ['Tahminler', 'today']];
-$more = ['performance' => ['Başarı', 'chart'], 'odds' => ['Oran arama', 'search'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
+$main = ['home' => ['Maçlar', 'list'], 'board' => ['Oran tahtası', 'chart'], 'sheet' => ['Tablo', 'grid'], 'favorites' => ['Favorilerim', 'star']];
+$more = ['today' => ['Tahminler', 'today'], 'performance' => ['Başarı', 'chart'], 'odds' => ['Oran arama', 'search'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
 $adm = Auth::admin() ? ['admin_members' => ['Üyeler', 'users'], 'admin' => ['Yönetim', 'cog']] : [];
 $favN = (int)DB::val('SELECT COUNT(*) FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]);
-$titles = ['favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
+$titles = ['home' => 'Maçlar', 'board' => 'Oran tahtası', 'favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
 ?><!doctype html>
 <html lang="tr" data-theme="light">
 <head>
@@ -29,14 +29,14 @@ $titles = ['favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'match
     </div>
   </header>
   <main class="wrap">
-    <?php if (in_array($cur, ['sheet', 'favorites'], true)): ?><h1 class="pt"><?= h($title ?? $titles[$cur]) ?></h1><?php endif; ?>
+    <?php if (in_array($cur, ['sheet', 'board', 'favorites'], true)): ?><h1 class="pt"><?= h($title ?? $titles[$cur]) ?></h1><?php endif; ?>
     <?php foreach (flash() as [$t, $m]): ?><div class="msg <?= $t === 'err' ? 'err' : 'ok' ?>"><?= h($m) ?></div><?php endforeach; ?>
     <?= $content ?>
   </main>
   <footer class="foot">Tahminler istatistikseldir, kesinlik içermez · 18+</footer>
 </div>
 <nav class="tabbar">
-  <?php foreach ($main as $k => [$t, $ic]): ?><a href="<?= url($k) ?>" class="<?= $cur === $k ? 'on' : '' ?>"><?= icon($ic) ?><?= h($t) ?><?php if ($k === 'matches' && $liveN): ?><span class="dot"></span><?php endif; ?><?php if ($k === 'favorites' && $favN): ?><span class="cnt" id="favN"><?= $favN ?></span><?php endif; ?></a><?php endforeach; ?>
+  <?php foreach ($main as $k => [$t, $ic]): ?><a href="<?= url($k) ?>" class="<?= $cur === $k ? 'on' : '' ?>"><?= icon($ic) ?><?= h($t) ?><?php if ($k === 'home' && $liveN): ?><span class="dot"></span><?php endif; ?><?php if ($k === 'favorites' && $favN): ?><span class="cnt" id="favN"><?= $favN ?></span><?php endif; ?></a><?php endforeach; ?>
   <a href="#" onclick="document.body.classList.toggle('menu-open');return false" class="<?= isset($more[$cur]) || isset($adm[$cur]) ? 'on' : '' ?>"><?= icon('menu') ?>Menü</a>
 </nav>
 <div class="sheet" onclick="if(event.target===this)document.body.classList.remove('menu-open')">

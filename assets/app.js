@@ -109,3 +109,45 @@ document.addEventListener('click',function(e){
   A.addEventListener('click',function(){open=!open;run()});
   run();
 })();
+/* Maç listesi (Flashscore tarzı): sekmeler, takip yıldızı, canlı skor */
+(function(){
+  var fs=document.getElementById('fs');if(!fs)return;
+  var rows=[].slice.call(fs.querySelectorAll('.fs-r')),cur=new URLSearchParams(location.search).get('f')||'all';
+  var pins={};try{pins=JSON.parse(localStorage.getItem('pins')||'{}')}catch(e){}
+  function filt(){
+    var shown=0;
+    rows.forEach(function(r){var st=r.dataset.st,ok=cur==='all'||(cur==='odds'?r.dataset.o==='1':st===cur);r.hidden=!ok;if(ok)shown++});
+    fs.querySelectorAll('.fs-lg').forEach(function(g){g.hidden=!g.querySelector('.fs-r:not([hidden])')});
+    fs.classList.toggle('show-odds',cur==='odds');
+    document.getElementById('fsNone').hidden=!!shown||!rows.length;
+    [].forEach.call(document.querySelectorAll('#fsTabs button'),function(b){b.classList.toggle('on',b.dataset.f===cur)});
+    pinList();
+  }
+  function pinList(){
+    var L=document.getElementById('fsPinL'),box=document.getElementById('fsPins');L.innerHTML='';var n=0;
+    rows.forEach(function(r){var on=!!pins[r.dataset.id];r.querySelector('.fs-pin').classList.toggle('on',on);r.querySelector('.fs-pin').textContent=on?'★':'☆';
+      if(on&&!r.hidden){var c=r.cloneNode(true);c.dataset.clone=1;L.appendChild(c);n++}});
+    box.hidden=!n;
+  }
+  document.getElementById('fsTabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;cur=b.dataset.f;filt();
+    try{var q=new URLSearchParams(location.search);if(cur==='all')q.delete('f');else q.set('f',cur);history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}catch(x){}});
+  fs.addEventListener('click',function(e){var b=e.target.closest('.fs-pin');if(!b)return;e.preventDefault();e.stopPropagation();
+    var id=b.dataset.pin;if(pins[id])delete pins[id];else pins[id]=1;try{localStorage.setItem('pins',JSON.stringify(pins))}catch(x){}pinList()});
+  filt();
+  if(fs.dataset.live!=='1')return;
+  function upd(d){
+    var c={live:0,ft:0,ns:0};
+    rows.forEach(function(r){var v=d.l[r.dataset.id];
+      if(v){var st=v[3]!==null?'live':(['FT','AET','PEN'].indexOf(v[0])>=0?'ft':(['PST','CANC','ABD','AWD','WO'].indexOf(v[0])>=0?'off':'ns'));
+        if(st!==r.dataset.st){r.dataset.st=st;r.className='fs-r st-'+st}
+        var tm=r.querySelector('.fs-tm');if(st==='live')tm.innerHTML='<b>'+v[3]+'</b>';else if(st==='ft')tm.textContent='MS';
+        var sc=r.querySelectorAll('.fs-sc b');
+        if(v[1]!==null){[1,2].forEach(function(i){var t=String(v[i]);if(sc[i-1].textContent!==t){if(sc[i-1].textContent!==''){r.classList.remove('goal');void r.offsetWidth;r.classList.add('goal')}sc[i-1].textContent=t}})}
+      }
+      if(c[r.dataset.st]!==undefined)c[r.dataset.st]++;
+    });
+    Object.keys(c).forEach(function(k){var e=document.getElementById('fsc-'+k);if(e)e.textContent=c[k]});
+    filt();
+  }
+  setInterval(function(){if(document.hidden)return;fetch('index.php?p=live_feed',{credentials:'same-origin'}).then(function(r){return r.json()}).then(upd).catch(function(){})},30000);
+})();
