@@ -8,15 +8,17 @@ final class Sync
     private const PACE = ['free' => [8 * 3600, 900], 'pro' => [2 * 3600, 60], 'ultra' => [3600, 30], 'mega' => [1800, 30]];
 
     /** Gerekiyorsa güncelle (cron veya sayfa açılışı tetikler) */
-    public static function tick(): array
+    public static function tick(bool $force = false): array
     {
         $log = [];
         if ($of = OpenFootball::tick()) $log[] = $of;
         if (!Api::ready()) return array_merge($log, ['API anahtarı yok']);
         [$fx, $lv] = self::PACE[Api::plan()];
         try {
-            if (self::due('sync_fixtures', $fx)) {
-                foreach ([0, 1] as $d) {
+            if (self::due('sync_fixtures', $fx) || $force) {
+                if ($force) setting_set('sync_fixtures', date('Y-m-d H:i:s'));
+                setting_set('last_error', '');
+                foreach ([0, 1, 2] as $d) {
                     $day = date('Y-m-d', strtotime("+$d day"));
                     $log[] = "$day: " . self::fixtures($day) . ' maç, ' . self::odds($day) . ' oran';
                 }

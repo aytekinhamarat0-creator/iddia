@@ -153,10 +153,10 @@ case 'admin':
         $act = $_POST['act'] ?? '';
         if ($act === 'api') {
             foreach (['api_key', 'api_mode', 'api_plan', 'bookmaker'] as $k) if (isset($_POST[$k])) setting_set($k, trim((string)$_POST[$k]));
-            flash('API ayarları kaydedildi');
+            setting_set('sync_fixtures', '2000-01-01'); flash('API ayarları kaydedildi');
         } elseif ($act === 'sync') {
             setting_set('sync_fixtures', '2000-01-01'); setting_set('sync_live', '2000-01-01');
-            flash(implode(' · ', Sync::tick()));
+            flash(implode(' · ', Sync::tick(true)));
         } elseif ($act === 'model') {
             GoalModel::clear();
             foreach (glob(STORAGE . '/cache/an_*.json') ?: [] as $c) @unlink($c);
