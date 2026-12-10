@@ -197,7 +197,7 @@ function icon(string $n): string
 
 function logo(int $s = 32): string
 {
-    return '<svg width="' . $s . '" height="' . $s . '" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#217346"/><rect x="8" y="17" width="4" height="8" rx="2" fill="#fff" opacity=".55"/><rect x="14" y="12" width="4" height="13" rx="2" fill="#fff" opacity=".8"/><rect x="20" y="7" width="4" height="18" rx="2" fill="#fff"/></svg>';
+    return '<svg width="' . $s . '" height="' . $s . '" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#16a34a"/><rect x="8" y="17" width="4" height="8" rx="2" fill="#fff" opacity=".55"/><rect x="14" y="12" width="4" height="13" rx="2" fill="#fff" opacity=".8"/><rect x="20" y="7" width="4" height="18" rx="2" fill="#fff"/></svg>';
 }
 
 /** İşaretli yüzde: +%4,2 / −%3,1 */

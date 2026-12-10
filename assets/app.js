@@ -72,22 +72,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-f]')
     fetch('index.php?p=odds_feed&days='+(ob.dataset.days||1),{credentials:'same-origin'}).then(function(r){return r.json()}).then(apply).catch(function(){});
   },30000);
 })();
-/* Formül çubuğu: dokunulan hücrenin adresi ve içeriği */
-(function(){
-  var nm=document.getElementById('fxn'),v=document.getElementById('fxv');if(!nm||!v)return;
-  var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ',last=null;
-  document.addEventListener('click',function(e){
-    var td=e.target.closest('td,.sx-cell');if(!td)return;
-    if(last)last.classList.remove('td-sel');last=td;td.classList.add('td-sel');
-    if(td.tagName==='TD'){var tr=td.parentNode,i=td.cellIndex,rn=tr.querySelector('.rn')?1:0;
-      var col=L[Math.max(0,i-rn)]||'A',row=tr.querySelector('.rn')?tr.querySelector('.rn').textContent:(tr.rowIndex+1);
-      nm.textContent=col+row;
-      var name=tr.querySelector('td.l')?[].map.call(tr.querySelectorAll('td.l b'),function(b){return b.textContent}).join(' – '):'';
-      var th=td.closest('table').querySelector('thead tr:last-child').cells[i];
-      v.textContent=(name&&td.cellIndex>1?name+' · '+(th?th.textContent:'')+' = ':'')+td.innerText.replace(/\s+/g,' ').trim();
-    }else{nm.textContent='Σ';v.textContent='=EĞERSAY("'+(td.dataset.f||'')+'") → '+td.innerText.replace(/\s+/g,' ').trim()}
-  });
-})();
+
 /* Favori yıldızı */
 document.addEventListener('click',function(e){
   var b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();e.preventDefault();

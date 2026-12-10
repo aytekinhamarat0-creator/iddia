@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<meta name="theme-color" content="#217346">
+<meta name="theme-color" content="#ffffff">
 <title>Giriş · <?= h($site) ?></title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/app.css?v=<?= VERSION ?>">
 <link rel="icon" href="data:image/svg+xml,<?= rawurlencode(logo(32)) ?>">
 </head><body class="auth-body">
