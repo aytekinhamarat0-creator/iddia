@@ -37,6 +37,29 @@ $chip = function (?array $m): string {
 $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1, 'g' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 ?>
+<?php $sd = $gd === 'live' ? $days[0] : $gd; $sigs = $sig['list'] ?? []; $sigM = count(array_unique(array_column($sigs, 'fid'))); ?>
+<section class="sig">
+  <div class="sig-h">
+    <div class="sig-t"><span class="sig-k"><i></i>Sinyal · <?= h(rel_day($sd)) ?></span>
+      <b><?= $sig === null ? 'Sinyaller hesaplanıyor' : ($sigs ? count($sigs) . ' güçlü sinyal · ' . $sigM . ' maç' : 'Bugün için %90+ sinyal yok') ?></b>
+      <small>Benzer oranlı geçmiş maçların en az %<?= (int)(Signals::MIN_P * 100) ?>'ında tutan seçenekler (en az <?= Signals::MIN_N ?> maç)<?= $sig ? ' · ' . substr($sig['at'], 11, 5) : '' ?></small></div>
+    <a class="sig-tg" href="<?= url('telegram') ?>"><?= icon('send') ?><span>Telegram'a bağla</span></a>
+  </div>
+  <?php if ($sigs): ?>
+  <div class="sig-l">
+    <?php foreach (array_slice($sigs, 0, 60) as $i => $x): ?>
+    <a class="sig-r <?= $i >= 8 ? 'more' : '' ?>" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>">
+      <span class="sig-p"><b><?= pct($x['p']) ?></b><small><?= $x['hit'] ?>/<?= $x['n'] ?></small></span>
+      <span class="sig-m"><em><?= h($x['m']) ?></em><b><?= h($x['home']) ?> – <?= h($x['away']) ?></b><small><?= substr($x['kickoff'], 11, 5) ?> · <?= h(mb_strimwidth($x['league'], 0, 34, '…')) ?></small></span>
+      <span class="sig-o"><?= $x['odd'] ? odd($x['odd']) : '' ?></span>
+      <?php if (Favorites::valid($x['m'])): ?><button type="button" class="fav <?= isset($favAll[$x['fid'] . '|' . $x['m']]) ? 'on' : '' ?>" data-fav="<?= h($x['m']) ?>" data-fid="<?= $x['fid'] ?>" data-pr="<?= $x['p'] ?>" data-n="<?= $x['n'] ?>" aria-label="Favorilere ekle"><?= icon('star') ?></button><?php endif; ?>
+    </a>
+    <?php endforeach; ?>
+  </div>
+  <?php if (count($sigs) > 8): ?><button type="button" class="sig-all" onclick="this.closest('.sig').classList.toggle('open');this.textContent=this.closest('.sig').classList.contains('open')?'Daha az göster':'Tümünü göster (<?= min(60, count($sigs)) ?>)'">Tümünü göster (<?= min(60, count($sigs)) ?>)</button><?php endif; ?>
+  <?php endif; ?>
+</section>
+
 <nav class="dsel">
   <a href="<?= h($dayUrl('live')) ?>" class="lv <?= $gd === 'live' ? 'on' : '' ?>"><i></i>Canlı<b><?= $liveN ?></b></a>
   <?php foreach ($days as $d): ?><a href="<?= h($dayUrl($d)) ?>" class="<?= $gd === $d ? 'on' : '' ?>"><?= h(rel_day($d)) ?><b><?= $counts[$d] ?? 0 ?></b></a><?php endforeach; ?>
@@ -140,26 +163,34 @@ $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1,
 <div class="sx-head"><h2><span><?= $n ?></span> benzer maç</h2><span class="sx-leg"><i class="g1"></i>%60+ <i class="g2"></i>%75+ · hücreye dokun, maçları süz<?= $favs !== null ? ' · ☆ favoriye ekle' : '' ?></span></div>
 <?php if ($high): ?><div class="sx-high"><?php foreach (array_slice($high, 0, 6) as $x): ?><button type="button" class="<?= Sheet::tone($x['p'], $x['n']) ?>" data-f="<?= h($x['lb']) ?>"><?= h($x['lb']) ?><b><?= pct($x['p']) ?></b></button><?php endforeach; ?></div><?php endif; ?>
 
-<?php foreach ($sum as $g => $cols): ?>
+<?php $avg = Sheet::averages($rows);
+$avgOf = ['Korner' => ['Korner'], 'Kart' => ['Kart'], 'Şut' => ['Şut', 'İsabetli şut'], 'Topla oynama' => ['Topla oynama']];
+$fmt1 = fn($v) => number_format($v, 1, ',', '');
+$noStat = [];
+foreach ($sum as $g => $cols): if (!array_sum(array_column($cols, 'n'))) { $noStat[] = $g; continue; } ?>
 <section class="sx-grp <?= Sheet::GROUP_COLOR[$g] ?? '' ?>">
-  <h3><?= h($g) ?></h3>
+  <h3><?= h($g) ?>
+    <?php foreach ($avgOf[$g] ?? [] as $ak): if (!isset($avg[$ak])): continue; endif; $A = $avg[$ak]; ?>
+      <span class="sx-avg"><?= $ak === 'Topla oynama' ? 'Ort. %' . round($A['h']) . ' – %' . round($A['a']) : 'Ort. ' . ($ak === 'İsabetli şut' ? 'isabet ' : '') . $fmt1($A['t']) . ' (' . $fmt1($A['h']) . ' – ' . $fmt1($A['a']) . ')' ?> · <?= $A['n'] ?> maç</span>
+    <?php endforeach; ?></h3>
   <div class="sx-cells">
     <?php foreach ($cols as $lb => $c): ?>
       <div class="sx-cw">
       <button type="button" class="sx-cell <?= Sheet::tone($c['p'], $c['n']) ?>" data-f="<?= h($lb) ?>">
         <span><?= h($lb) ?></span><b><?= $c['p'] === null ? '–' : pct($c['p']) ?></b><small><?= $c['hit'] ?>/<?= $c['n'] ?></small>
       </button>
-      <?php if ($favs !== null): ?><button type="button" class="fav <?= isset($favs[$lb]) ? 'on' : '' ?>" data-fav="<?= h($lb) ?>" data-pr="<?= $c['p'] === null ? '' : round($c['p'], 4) ?>" data-n="<?= $c['n'] ?>" aria-label="<?= h($lb) ?> favorilere ekle"><?= icon('star') ?></button><?php endif; ?>
+      <?php if ($favs !== null && Favorites::valid($lb)): ?><button type="button" class="fav <?= isset($favs[$lb]) ? 'on' : '' ?>" data-fav="<?= h($lb) ?>" data-pr="<?= $c['p'] === null ? '' : round($c['p'], 4) ?>" data-n="<?= $c['n'] ?>" aria-label="<?= h($lb) ?> favorilere ekle"><?= icon('star') ?></button><?php endif; ?>
       </div>
     <?php endforeach; ?>
   </div>
 </section>
 <?php endforeach; ?>
+<?php if ($noStat): ?><p class="xs faint"><?= h(implode(', ', $noStat)) ?>: bu benzer maçlarda veri yok. Topla oynama arşive yeni biten maçlardan itibaren ekleniyor.</p><?php endif; ?>
 
 <div class="sx-head" id="liste"><h2>Daha önce oynanan maçlar</h2><span class="sx-cnt" id="cnt"><?= $n ?> maç</span></div>
 <div class="sx-af" id="af" hidden><span>Filtre: <b id="afl"></b></span><button type="button" onclick="sxFilter(null)">Temizle ✕</button></div>
 <div class="xlw tall"><table class="xl xl-list">
-  <thead><tr><th>#</th><th class="t">Ev sahibi</th><th class="t">Deplasman</th><th>MS</th><th>İY</th><th>1</th><th>X</th><th>2</th><th>Sonuç</th><th>2,5</th><th>KG</th><th>Gol</th><th>Ü</th><th>A</th><th>Tarih</th><th>Lig</th></tr></thead>
+  <thead><tr><th>#</th><th class="t">Ev sahibi</th><th class="t">Deplasman</th><th>MS</th><th>İY</th><th>1</th><th>X</th><th>2</th><th>Sonuç</th><th>2,5</th><th>KG</th><th>Gol</th><th>Ü</th><th>A</th><th>Korner</th><th>Şut</th><th>İsabet</th><th>Kart</th><th>Top %</th><th>Tarih</th><th>Lig</th></tr></thead>
   <tbody>
   <?php foreach ($rows as $i => $m):
     $h = (int)$m['fthg']; $a = (int)$m['ftag']; $t = $h + $a;
@@ -172,6 +203,8 @@ $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1,
       <td><span class="rb r<?= $res ?> <?= $resG[$res] ? 'hi' : '' ?>"><?= $res ?></span></td>
       <td><span class="rb <?= $ouG ? 'hi' : '' ?>"><?= $ou ?></span></td><td><span class="rb <?= $kgG ? 'hi' : '' ?>"><?= $kg ?></span></td><td><?= $t ?></td>
       <td class="<?= $ou === 'Ü' ? 'w' : '' ?>"><?= odd($m['oov']) ?></td><td class="<?= $ou === 'A' ? 'w' : '' ?>"><?= odd($m['oun']) ?></td>
+      <?php $pair = fn($a, $b) => $m[$a] === null || $m[$b] === null ? '–' : (int)$m[$a] . '-' . (int)$m[$b]; ?>
+      <td><?= $pair('hc', 'ac') ?></td><td><?= $pair('hs', 'aws') ?></td><td><?= $pair('hst', 'ast') ?></td><td><?= $pair('hy', 'ay') ?><?= ((int)$m['hr'] + (int)$m['ar']) ? ' <span class="rc">' . ((int)$m['hr'] + (int)$m['ar']) . '</span>' : '' ?></td><td><?= ($m['hpos'] ?? null) === null ? '–' : (int)$m['hpos'] . '-' . (int)$m['apos'] ?></td>
       <td class="mut"><?= date('d.m.y', strtotime($m['match_date'])) ?></td><td class="mut"><?= h($m['league_code']) ?></td>
     </tr>
   <?php endforeach; ?>

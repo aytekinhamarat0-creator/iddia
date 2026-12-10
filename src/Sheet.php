@@ -10,7 +10,8 @@ final class Sheet
     public const ODDS = ['1' => ['MS 1', 'o1'], 'X' => ['MS X', 'ox'], '2' => ['MS 2', 'o2'], 'o' => ['2,5 Üst', 'oov'], 'u' => ['2,5 Alt', 'oun']];
     public const DIFFS = ['0' => 'Birebir', '0.02' => '±0,02', '0.05' => '±0,05', '0.10' => '±0,10', '0.20' => '±0,20'];
     public const YEARS = [1 => 'Bu sezon', 2 => 'Son 2 sezon', 3 => 'Son 3 sezon', 5 => 'Son 5 sezon', 0 => 'Tümü'];
-    public const GROUP_COLOR = ['Maç sonucu' => 'c-in', 'Gol' => 'c-te', 'Toplam gol' => 'c-am', 'İlk yarı' => 'c-vi', 'İY / MS' => 'c-ro'];
+    public const GROUP_COLOR = ['Maç sonucu' => 'c-in', 'Gol' => 'c-te', 'Toplam gol' => 'c-am', 'İlk yarı' => 'c-vi', 'İY / MS' => 'c-ro',
+        'Korner' => 'c-sk', 'Kart' => 'c-ye', 'Şut' => 'c-or', 'Topla oynama' => 'c-gr'];
 
     /** Filtreleri istekten oku */
     public static function options(array $g, ?array $f): array
@@ -72,6 +73,51 @@ final class Sheet
         return $d;
     }
 
+    /** İstatistik pazarları (korner, kart, şut, topla oynama). Veri yoksa null → sayılmaz. */
+    public static function statDefs(): array
+    {
+        static $d = null;
+        if ($d) return $d;
+        $sum = fn(array $m, string $a, string $b) => $m[$a] === null || $m[$b] === null ? null : (int)$m[$a] + (int)$m[$b];
+        $ov = fn(string $a, string $b, float $l) => function (array $m) use ($sum, $a, $b, $l) { $t = $sum($m, $a, $b); return $t === null ? null : $t > $l; };
+        $un = fn(string $a, string $b, float $l) => function (array $m) use ($sum, $a, $b, $l) { $t = $sum($m, $a, $b); return $t === null ? null : $t < $l; };
+        $cmp = fn(string $a, string $b) => fn(array $m) => $m[$a] === null || $m[$b] === null ? null : (int)$m[$a] > (int)$m[$b];
+        $d = [
+            'Korner' => ['Korner 8,5 Ü' => $ov('hc', 'ac', 8.5), 'Korner 9,5 Ü' => $ov('hc', 'ac', 9.5), 'Korner 10,5 Ü' => $ov('hc', 'ac', 10.5),
+                         'Korner 9,5 A' => $un('hc', 'ac', 9.5), 'Korner 11,5 A' => $un('hc', 'ac', 11.5), 'Ev çok korner' => $cmp('hc', 'ac'), 'Dep çok korner' => $cmp('ac', 'hc')],
+            'Kart' => ['Kart 3,5 Ü' => $ov('hy', 'ay', 3.5), 'Kart 4,5 Ü' => $ov('hy', 'ay', 4.5), 'Kart 3,5 A' => $un('hy', 'ay', 3.5), 'Kart 5,5 A' => $un('hy', 'ay', 5.5),
+                       'Kırmızı var' => fn(array $m) => $m['hr'] === null ? null : ((int)$m['hr'] + (int)$m['ar']) > 0],
+            'Şut' => ['Şut 22,5 Ü' => $ov('hs', 'aws', 22.5), 'Şut 26,5 Ü' => $ov('hs', 'aws', 26.5), 'İsabet 7,5 Ü' => $ov('hst', 'ast', 7.5), 'İsabet 9,5 Ü' => $ov('hst', 'ast', 9.5),
+                      'Ev çok şut' => $cmp('hs', 'aws'), 'Dep çok şut' => $cmp('aws', 'hs')],
+            'Topla oynama' => ['Ev %55+' => fn(array $m) => ($m['hpos'] ?? null) === null ? null : (int)$m['hpos'] >= 55, 'Dep %55+' => fn(array $m) => ($m['apos'] ?? null) === null ? null : (int)$m['apos'] >= 55,
+                               'Ev topa sahip' => $cmp('hpos', 'apos')],
+        ];
+        return $d;
+    }
+
+    /** Tüm pazarlar tek biçimde: grup => etiket => fn(maç satırı): ?bool */
+    public static function groups(): array
+    {
+        static $g = null;
+        if ($g) return $g;
+        $g = [];
+        foreach (self::defs() as $name => $cols) foreach ($cols as $lb => $fn) $g[$name][$lb] = fn(array $m) => $fn(...self::args($m));
+        return $g + self::statDefs();
+    }
+
+    /** Geçmiş maçların istatistik ortalamaları (yalnız verisi olanlar) */
+    public static function averages(array $rows): array
+    {
+        $acc = ['Korner' => ['hc', 'ac'], 'Kart' => ['hy', 'ay'], 'Şut' => ['hs', 'aws'], 'İsabetli şut' => ['hst', 'ast'], 'Topla oynama' => ['hpos', 'apos']];
+        $out = [];
+        foreach ($acc as $lb => [$a, $b]) {
+            $h = $w = $n = 0;
+            foreach ($rows as $m) if (($m[$a] ?? null) !== null && ($m[$b] ?? null) !== null) { $h += (int)$m[$a]; $w += (int)$m[$b]; $n++; }
+            if ($n) $out[$lb] = ['h' => $h / $n, 'a' => $w / $n, 't' => ($h + $w) / $n, 'n' => $n];
+        }
+        return $out;
+    }
+
     private static function args(array $m): array
     {
         return [(int)$m['fthg'], (int)$m['ftag'], $m['hthg'] === null ? null : (int)$m['hthg'], $m['htag'] === null ? null : (int)$m['htag']];
@@ -80,9 +126,9 @@ final class Sheet
     public static function summary(array $rows): array
     {
         $out = [];
-        foreach (self::defs() as $g => $cols) foreach ($cols as $lb => $fn) {
+        foreach (self::groups() as $g => $cols) foreach ($cols as $lb => $fn) {
             $c = $t = 0;
-            foreach ($rows as $m) { $v = $fn(...self::args($m)); if ($v === null) continue; $t++; if ($v) $c++; }
+            foreach ($rows as $m) { $v = $fn($m); if ($v === null) continue; $t++; if ($v) $c++; }
             $out[$g][$lb] = ['hit' => $c, 'n' => $t, 'p' => $t ? $c / $t : null];
         }
         return $out;
@@ -92,7 +138,7 @@ final class Sheet
     public static function marks(array $m): string
     {
         $o = [];
-        foreach (self::defs() as $cols) foreach ($cols as $lb => $fn) if ($fn(...self::args($m))) $o[] = $lb;
+        foreach (self::groups() as $cols) foreach ($cols as $lb => $fn) if ($fn($m)) $o[] = $lb;
         return '|' . implode('|', $o) . '|';
     }
 

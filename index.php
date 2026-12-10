@@ -135,7 +135,10 @@ case 'sheet':
     $sum = Sheet::summary($rows);
     $mv = OddsMove::of($list);
     $favs = $f && !$manual && (int)$f['api_id'] > 0 ? Favorites::of((int)Auth::user()['id'], (int)$f['api_id']) : null;
-    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts', 'favs'));
+    $sig = Signals::day($g === 'live' ? $days[0] : $g);
+    $favAll = [];
+    foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
+    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts', 'favs', 'sig', 'favAll'));
     break;
 
 case 'fav':

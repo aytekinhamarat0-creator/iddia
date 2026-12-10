@@ -52,6 +52,7 @@ final class Sync
         }
         $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
         $log[] = 'Sonuçlanan favori: ' . Favorites::settle();
+        try { if ($sg = Signals::tick()) $log[] = $sg; } catch (Throwable $e) { $log[] = 'Sinyal: ' . $e->getMessage(); }
         return $log;
     }
 
@@ -129,9 +130,27 @@ final class Sync
         $res = ['fthg' => $f['gh'], 'ftag' => $f['ga'], 'hthg' => $f['hth'], 'htag' => $f['hta']];
         $mid = DB::val('SELECT id FROM matches WHERE league_code=? AND match_date=? AND home_id=? AND away_id=?', [$f['league_code'], $d, $f['home_id'], $f['away_id']]);
         if ($mid) { DB::update('matches', $res, 'id=? AND fthg IS NULL', [$mid]); return; }
-        DB::insert('matches', $res + ['league_code' => $f['league_code'], 'season' => season_code(new DateTime($d)), 'match_date' => $d,
-            'home_id' => $f['home_id'], 'away_id' => $f['away_id'], 'o1' => $f['o1'], 'ox' => $f['ox'], 'o2' => $f['o2'], 'oov' => $f['oov'], 'oun' => $f['oun']]);
+        $row = $res + ['league_code' => $f['league_code'], 'season' => season_code(new DateTime($d)), 'match_date' => $d,
+            'home_id' => $f['home_id'], 'away_id' => $f['away_id'], 'o1' => $f['o1'], 'ox' => $f['ox'], 'o2' => $f['o2'], 'oov' => $f['oov'], 'oun' => $f['oun']];
+        // Ücretli planda maç istatistiği (şut, korner, kart, topla oynama) bir kez çekilir
+        if (self::allLeagues()) { try { $row += self::stats($id); } catch (Throwable $e) { /* istatistik yoksa skor yine kaydedilir */ } }
+        DB::insert('matches', $row);
         GoalModel::clear($f['league_code']);
+    }
+
+    /** /fixtures/statistics → arşiv sütunları */
+    private static function stats(int $id): array
+    {
+        $j = Api::get('/fixtures/statistics', ['fixture' => $id]);
+        $map = ['Total Shots' => ['hs', 'aws'], 'Shots on Goal' => ['hst', 'ast'], 'Corner Kicks' => ['hc', 'ac'], 'Yellow Cards' => ['hy', 'ay'], 'Red Cards' => ['hr', 'ar'], 'Ball Possession' => ['hpos', 'apos']];
+        $out = [];
+        foreach (array_slice($j['response'] ?? [], 0, 2) as $side => $t) foreach ($t['statistics'] ?? [] as $st) {
+            $c = $map[$st['type'] ?? ''][$side] ?? null;
+            if ($c === null) continue;
+            $v = $st['value'];
+            $out[$c] = $v === null ? ($c === 'hr' || $c === 'ar' || $c === 'hy' || $c === 'ay' ? 0 : null) : (int)rtrim((string)$v, '%');
+        }
+        return array_filter($out, fn($v) => $v !== null);
     }
 
     public static function odds(string $date): int

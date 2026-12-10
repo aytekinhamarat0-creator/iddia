@@ -76,8 +76,9 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-f]')
 /* Favori yıldızı */
 document.addEventListener('click',function(e){
   var b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();e.preventDefault();
-  var box=document.getElementById('favbox');if(!box)return;
-  var fd=new FormData();fd.append('_t',box.dataset.t);fd.append('f',box.dataset.f);fd.append('m',b.dataset.fav);fd.append('pr',b.dataset.pr||'');fd.append('n',b.dataset.n||'');
+  var box=document.getElementById('favbox'),mt=document.querySelector('meta[name=csrf]');
+  var tok=box?box.dataset.t:(mt?mt.content:''),fid=b.dataset.fid||(box?box.dataset.f:'');if(!tok||!fid)return;
+  var fd=new FormData();fd.append('_t',tok);fd.append('f',fid);fd.append('m',b.dataset.fav);fd.append('pr',b.dataset.pr||'');fd.append('n',b.dataset.n||'');
   b.classList.toggle('on');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
   fetch('index.php?p=fav',{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
     if(!d.ok){b.classList.toggle('on');return}

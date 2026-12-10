@@ -69,6 +69,8 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v6: topla oynama (API istatistiğinden, yeni biten maçlarda)
+        foreach (['hpos INT NULL', 'apos INT NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE matches ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v4: tüm ligler — fikstürde lig adı ve ülke
         foreach (['league_name VARCHAR(100) NULL', 'country VARCHAR(60) NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE fixtures ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v3: openfootball kaldırıldı — ondan gelen fikstür, sonuç ve ayarları bir kez temizle

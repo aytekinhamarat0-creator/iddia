@@ -11,7 +11,7 @@ $titles = ['favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'match
 ?><!doctype html>
 <html lang="tr" data-theme="light">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="csrf" content="<?= h(csrf()) ?>"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
 <title><?= h(($title ?? $titles[$cur] ?? '') ? ($title ?? $titles[$cur]) . ' · ' . $site : $site) ?></title>
