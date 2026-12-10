@@ -62,10 +62,12 @@ final class DB
                home_id $I NULL, away_id $I NULL, home_logo VARCHAR(200) NULL, away_logo VARCHAR(200) NULL,
                status VARCHAR(6) NOT NULL DEFAULT 'NS', minute $I NULL, gh $I NULL, ga $I NULL, hth $I NULL, hta $I NULL, red_h $I NOT NULL DEFAULT 0, red_a $I NOT NULL DEFAULT 0,
                o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL, oby $D NULL, obn $D NULL, updated_at DATETIME NULL)",
-            "odds_history (id $pk, fixture_id $I NOT NULL, taken_at DATETIME NOT NULL, o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL)",
+            "odds_history (id $pk, fixture_id $I NOT NULL, taken_at DATETIME NOT NULL, o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL)",
             "predictions (id $pk, fixture_id $I NOT NULL, kind VARCHAR(8) NOT NULL, market VARCHAR(10) NOT NULL, prob $D NOT NULL, odd $D NULL, kickoff DATETIME NOT NULL, created_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (fixture_id, kind))",
         ];
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
+        // v2: oran hareketinde 2,5 Alt da izlenir
+        try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
         $idx = ['ix_m_odds ON matches (o1, o2)', 'ix_m_home ON matches (home_id, match_date)', 'ix_m_away ON matches (away_id, match_date)',
                 'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)'];
         foreach ($idx as $i) {

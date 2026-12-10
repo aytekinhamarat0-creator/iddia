@@ -31,3 +31,39 @@ function sxFilter(lb){var rows=document.querySelectorAll('.xl-list tbody tr'),n=
   if(af){af.hidden=!lb;document.getElementById('afl').textContent=lb||''}
   if(lb){var l=document.getElementById('liste');if(l)l.scrollIntoView({behavior:'smooth',block:'start'})}}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(!b)return;sxFilter(b.classList.contains('on')?null:b.dataset.f)});
+/* Panel: saat + canlı oran akışı */
+(function(){
+  var clk=document.getElementById('clk');
+  if(clk)setInterval(function(){var d=new Date();clk.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)},10000);
+  var ob=document.getElementById('ob');if(!ob)return;
+  function fmt(v){return Number(v).toFixed(2).replace('.',',')}
+  function paint(td,v,o){
+    var old=parseFloat(td.dataset.v||'0');td.dataset.v=v;
+    var d=o>0?(v-o)/o:0,cl=d>.004?'up':(d<-.004?'dn':'');
+    td.classList.remove('up','dn');if(cl)td.classList.add(cl);
+    td.querySelector('b').textContent=fmt(v);
+    var ch=td.querySelector('.ch');if(!ch){ch=document.createElement('i');ch.className='ch';td.appendChild(ch)}
+    ch.textContent=Math.abs(d)<.004?'–':(d>0?'▲':'▼')+(Math.abs(d)*100).toFixed(1).replace('.',',');
+    if(old&&Math.abs(old-v)>.001){var f=v>old?'fl-up':'fl-dn';td.classList.remove('fl-up','fl-dn');void td.offsetWidth;td.classList.add(f)}
+  }
+  function apply(data){
+    Object.keys(data.f||{}).forEach(function(id){
+      var tr=ob.querySelector('tr[data-id="'+id+'"]');if(!tr)return;
+      Object.keys(data.f[id]).forEach(function(k){var td=tr.querySelector('td[data-k="'+k+'"]');if(td)paint(td,data.f[id][k].c,data.f[id][k].o)});
+    });
+    var t=document.getElementById('obt');if(t)t.textContent='güncellendi '+(data.t||'').slice(0,5);
+  }
+  if(window.OL_DEMO){ // önizleme: oranlar küçük adımlarla oynar
+    setInterval(function(){
+      var tds=ob.querySelectorAll('td.oc[data-v]:not([data-v=""])');if(!tds.length)return;
+      for(var i=0;i<3;i++){var td=tds[Math.floor(Math.random()*tds.length)],v=parseFloat(td.dataset.v),o=parseFloat(td.dataset.o||v);
+        if(!td.dataset.o)td.dataset.o=o;var nv=Math.max(1.01,Math.round((v+(Math.random()<.5?-1:1)*(.02+Math.random()*.08))*100)/100);paint(td,nv,parseFloat(td.dataset.o))}
+      var t=document.getElementById('obt'),d=new Date();if(t)t.textContent='güncellendi '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2);
+    },3500);
+    return;
+  }
+  setInterval(function(){
+    if(document.hidden)return;
+    fetch('index.php?p=odds_feed',{credentials:'same-origin'}).then(function(r){return r.json()}).then(apply).catch(function(){});
+  },30000);
+})();

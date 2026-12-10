@@ -21,7 +21,49 @@ $fl[] = ['all' => 'Tüm ligler', 'same' => 'Aynı lig', 'pick' => count($o['l'])
 $fl[] = Sheet::YEARS[$o['y']];
 $fl[] = ['near' => 'Oranı en yakın önce', 'date' => 'En yeni önce', 'goals' => 'En gollü önce'][$o['s']];
 $chk = fn(bool $b) => $b ? 'checked' : '';
+// Panel: oran tahtası
+$bl = array_values(array_filter($list, fn($x) => !empty($x['o1'])));
+$up = $dn = 0; $big = null;
+foreach ($mv as $id => $ks) foreach ($ks as $k => $m) { $d = OddsMove::dir($m); if ($d === 'up') $up++; if ($d === 'dn') $dn++; if (!$big || $m['d'] < $big['d']) $big = ['id' => $id, 'k' => $k] + $m; }
+$byId = array_column($list, null, 'api_id');
+$chip = function (?array $m): string {
+    if (!$m || abs($m['d']) < .004) return '<i class="ch">–</i>';
+    return '<i class="ch">' . ($m['d'] > 0 ? '▲' : '▼') . number_format(abs($m['d']) * 100, 1, ',', '') . '</i>';
+};
+$selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 ?>
+<div class="pn-kpis">
+  <div class="pn-k"><span>Bültendeki maç</span><b><?= count($bl) ?></b><small><?= count($list) - count($bl) ?> maçın oranı yok</small></div>
+  <div class="pn-k up"><span>Yükselen oran</span><b>▲ <?= $up ?></b><small>açılışa göre</small></div>
+  <div class="pn-k dn"><span>Düşen oran</span><b>▼ <?= $dn ?></b><small>açılışa göre</small></div>
+  <div class="pn-k <?= $big && $big['d'] < -.004 ? 'dn' : '' ?>"><span>En sert düşüş</span>
+    <?php if ($big && $big['d'] < -.004 && isset($byId[$big['id']])): $bf = $byId[$big['id']]; ?><b><?= spct($big['d']) ?></b><small><?= h($bf['home_name']) ?> · <?= OddsMove::LABEL[$big['k']] ?></small>
+    <?php else: ?><b>–</b><small>hareket yok</small><?php endif; ?></div>
+</div>
+
+<section class="pn-card">
+  <header class="pn-h"><h2>Oran tahtası</h2><span class="pn-live"><i></i>CANLI</span><span class="pn-t" id="obt">güncellendi <?= date('H:i') ?></span></header>
+  <?php if (!$bl): ?>
+    <p class="pn-empty">Şu an oranı açıklanmış maç yok. Oranlar API'den gelince burada canlı akar; oranı olmayan maçları aşağıdan seçip elle girebilirsin.</p>
+  <?php else: ?>
+  <div class="ob-w"><table class="ob" id="ob">
+    <thead><tr><th class="l">Maç</th><th>1</th><th>X</th><th>2</th><th>2,5Ü</th><th>2,5A</th></tr></thead>
+    <tbody>
+    <?php $lastDay = ''; foreach ($bl as $x): $id = (int)$x['api_id']; $d = substr($x['kickoff'], 0, 10);
+      if ($d !== $lastDay): $lastDay = $d; ?><tr class="ob-d"><td colspan="6"><?= h(rel_day($d)) ?></td></tr><?php endif; ?>
+      <tr data-id="<?= $id ?>" class="<?= !$manual && $f && (int)$f['api_id'] === $id ? 'on' : '' ?>" onclick="location.href='<?= h($selUrl($id)) ?>'">
+        <td class="l"><span class="ob-tm"><?= substr($x['kickoff'], 11, 5) ?> <em><?= h($x['league_code']) ?></em></span><b><?= h($x['home_name']) ?></b><b><?= h($x['away_name']) ?></b></td>
+        <?php foreach (OddsMove::KEYS as $k): $m = $mv[$id][$k] ?? null; ?>
+          <td class="oc <?= $m ? OddsMove::dir($m) : '' ?>" data-k="<?= $k ?>" data-v="<?= $m ? $m['c'] : '' ?>" data-o="<?= $m ? $m['o'] : '' ?>"><b><?= $m ? odd($m['c']) : '–' ?></b><?= $m ? $chip($m) : '' ?></td>
+        <?php endforeach; ?>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <p class="pn-leg"><span class="up">▲ yükselen</span><span class="dn">▼ düşen</span> · yüzde açılış oranına göre · maça dokun, analizi aşağıda aç</p>
+  <?php endif; ?>
+</section>
+
 <section class="sx-hero">
   <div class="sx-pick">
     <label class="sx-sel"><span>Oynanacak maç</span>
@@ -50,7 +92,8 @@ $chk = fn(bool $b) => $b ? 'checked' : '';
   <?php if (!$manual): ?><div class="sx-teams"><b><?= h($f['home_name']) ?></b><i>vs</i><b><?= h($f['away_name']) ?></b></div><?php endif; ?>
   <div class="sx-odds">
     <?php foreach (['o1' => ['MS 1', 'p1'], 'ox' => ['MS X', 'px'], 'o2' => ['MS 2', 'p2'], 'oov' => ['2,5 Üst', 'po'], 'oun' => ['2,5 Alt', 'pu'], 'oby' => ['KG Var', 'pk'], 'obn' => ['KG Yok', 'pk']] as $k => [$lb, $cl]): if (empty($f[$k])) continue; ?>
-      <div class="<?= $cl ?>"><span><?= $lb ?></span><b><?= odd($f[$k]) ?></b></div>
+      <?php $m = $mv[(int)($f['api_id'] ?? 0)][$k] ?? null; ?>
+      <div class="<?= $cl ?> <?= $m ? OddsMove::dir($m) : '' ?>"><span><?= $lb ?></span><b><?= odd($f[$k]) ?></b><?php if ($m && abs($m['d']) >= .004): ?><i><?= $m['d'] > 0 ? '▲' : '▼' ?> <?= odd($m['o']) ?>'den</i><?php endif; ?></div>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>

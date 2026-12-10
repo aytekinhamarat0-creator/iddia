@@ -10,7 +10,7 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     Auth::requireUser();
     Auth::touch();
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
-    if (in_array($p, ['sheet', 'today', 'matches', 'match'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
+    if (in_array($p, ['sheet', 'today', 'matches', 'match', 'odds_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
         Sync::tick();
     }
@@ -114,8 +114,13 @@ case 'sheet':
     $o = Sheet::options($_GET, $f);
     $rows = $f && !empty($f['o1']) ? Sheet::rows($f, $o) : [];
     $sum = Sheet::summary($rows);
-    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual'));
+    $mv = OddsMove::of($list);
+    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv'));
     break;
+
+case 'odds_feed':
+    $fx = OddsMove::bulletin();
+    json_out(['t' => date('H:i:s'), 'f' => OddsMove::of($fx)]);
 
 case 'performance':
     $days = (int)($_GET['days'] ?? 30);

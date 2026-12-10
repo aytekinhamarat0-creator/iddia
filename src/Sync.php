@@ -130,11 +130,15 @@ final class Sync
             $m = $map[strtolower($b['name'] ?? '')] ?? null;
             if ($m) foreach ($b['values'] ?? [] as $v) if (isset($m[(string)$v['value']])) $o[$m[(string)$v['value']]] = (float)$v['odd'];
         }
-        $old = DB::one('SELECT o1, ox, o2 FROM fixtures WHERE api_id=?', [$id]);
+        $old = DB::one('SELECT o1, ox, o2, oov, oun FROM fixtures WHERE api_id=?', [$id]);
         if (!$o || !$old) return false;
         DB::update('fixtures', $o, 'api_id=?', [$id]);
-        if (isset($o['o1']) && (!$old['o1'] || abs($old['o1'] - $o['o1']) > .001 || abs((float)$old['o2'] - ($o['o2'] ?? 0)) > .001)) {
-            DB::insert('odds_history', ['fixture_id' => $id, 'taken_at' => date('Y-m-d H:i:s'), 'o1' => $o['o1'], 'ox' => $o['ox'] ?? null, 'o2' => $o['o2'] ?? null, 'oov' => $o['oov'] ?? null]);
+        $chg = false;
+        foreach (OddsMove::KEYS as $k) if (isset($o[$k]) && abs((float)$old[$k] - $o[$k]) > .001) $chg = true;
+        if (isset($o['o1']) && $chg) {
+            $h = ['fixture_id' => $id, 'taken_at' => date('Y-m-d H:i:s')];
+            foreach (OddsMove::KEYS as $k) $h[$k] = $o[$k] ?? null;
+            DB::insert('odds_history', $h);
         }
         return true;
     }
