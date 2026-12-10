@@ -10,7 +10,7 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     Auth::requireUser();
     Auth::touch();
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
-    if (in_array($p, ['home', 'board', 'sheet', 'today', 'matches', 'match', 'odds_feed', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
+    if (in_array($p, ['home', 'sheet', 'today', 'matches', 'match', 'odds_feed', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
         // Güncellemeyi sayfa kullanıcıya gönderildikten SONRA yap; kimse beklemesin
         register_shutdown_function(function () {
@@ -119,9 +119,6 @@ case 'today':
     view('today', compact('rows', 'tops', 'perf', 'day'));
     break;
 
-case 'matches':
-    redirect(url('home', ($_GET['d'] ?? '') === 'live' ? ['f' => 'live'] : ['d' => $_GET['d'] ?? null]));
-
 case 'match':
     $f = DB::one('SELECT * FROM fixtures WHERE api_id=?', [(int)($_GET['id'] ?? 0)]);
     if (!$f) { view('message', ['title' => 'Maç bulunamadı', 'msg' => 'Bu maç kaydı yok.']); break; }
@@ -144,10 +141,22 @@ case 'sheet':
     break;
 
 case 'board':
-    view('board', sheet_data());
-    break;
+    redirect(url('matches'));
 
 case 'home':
+    // Sinyaller: seçilen günün %70+ olasılıkları (filtreler sayfada)
+    $days = [];
+    for ($i = 0; $i < Sync::DAYS; $i++) $days[] = date('Y-m-d', strtotime("+$i day"));
+    $gd = in_array($_GET['d'] ?? '', $days, true) ? $_GET['d'] : $days[0];
+    $sig = Signals::day($gd);
+    $sigN = [];
+    foreach ($days as $x) { $sd = Signals::day($x); $sigN[$x] = $sd ? count(array_filter($sd['list'], fn($r) => $r['p'] >= Signals::MIN_P)) : null; }
+    $favAll = [];
+    foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
+    view('home', compact('days', 'gd', 'sig', 'sigN', 'favAll'));
+    break;
+
+case 'matches':
     $d = (string)($_GET['d'] ?? date('Y-m-d'));
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $d < date('Y-m-d', strtotime('-1 day')) || $d > date('Y-m-d', strtotime('+' . (Sync::DAYS - 1) . ' days'))) $d = date('Y-m-d');
     $fx = DB::all('SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? ORDER BY kickoff, api_id', ["$d 00:00:00", "$d 23:59:59"]);
@@ -155,11 +164,7 @@ case 'home':
         $ids = array_column($fx, 'api_id');
         foreach (DB::all("SELECT * FROM fixtures WHERE kickoff < ? AND status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')", ["$d 00:00:00"]) as $x) if (!in_array($x['api_id'], $ids)) array_unshift($fx, $x);
     }
-    $sig = $d >= date('Y-m-d') ? Signals::day($d) : null;
-    $favAll = [];
-    foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
-    $gd = $d; $days = [date('Y-m-d')];
-    view('home', compact('fx', 'd', 'sig', 'favAll', 'gd', 'days'));
+    view('matches', compact('fx', 'd'));
     break;
 
 case 'fav':
