@@ -12,7 +12,14 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
     if (in_array($p, ['sheet', 'today', 'matches', 'match', 'odds_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
-        Sync::tick();
+        // Güncellemeyi sayfa kullanıcıya gönderildikten SONRA yap; kimse beklemesin
+        register_shutdown_function(function () {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+            elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+            ignore_user_abort(true); @set_time_limit(300);
+            try { Sync::tick(); } catch (Throwable $e) { /* sessiz */ }
+        });
     }
 }
 

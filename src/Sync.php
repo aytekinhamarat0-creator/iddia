@@ -136,7 +136,7 @@ final class Sync
                 $j = Api::get('/odds', ['date' => $date, 'bookmaker' => (int)setting('bookmaker', 8), 'timezone' => 'Europe/Istanbul', 'page' => $page]);
                 foreach ($j['response'] ?? [] as $r) if (self::applyOdds($r)) $n++;
                 $total = (int)($j['paging']['total'] ?? 1);
-            } while (++$page <= min($total, 40));
+            } while (++$page <= min($total, 100));
             return $n;
         }
         $codes = array_column(DB::all('SELECT DISTINCT league_code FROM fixtures WHERE kickoff BETWEEN ? AND ?', [$date . ' 00:00:00', $date . ' 23:59:59']), 'league_code');
