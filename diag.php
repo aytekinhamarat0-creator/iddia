@@ -26,7 +26,8 @@ if (($_POST['test'] ?? '') === '1' && $key !== '' && $key !== 'demo') {
         return ['http' => $c, 'curl' => $e, 'errors' => $j['errors'] ?? null, 'results' => $j['results'] ?? null, 'paging' => $j['paging'] ?? null, 'sample' => is_array($j['response'] ?? null) ? array_slice($j['response'], 0, 1) : ($j['response'] ?? substr((string)$b, 0, 200))];
     };
     $o['t_status'] = $call('/status', []);
-    if (isset($o['t_status']['sample']['subscription'])) $o['t_status']['sample'] = ['plan' => $o['t_status']['sample']['subscription']['plan'] ?? null, 'requests' => $o['t_status']['sample']['requests'] ?? null];
+    $st = $o['t_status']['sample'] ?? [];
+    $o['t_status']['sample'] = ['plan' => $st['subscription']['plan'] ?? null, 'active' => $st['subscription']['active'] ?? null, 'requests' => $st['requests'] ?? null]; // hesap bilgileri (ad, e-posta) bilerek yazılmaz
     $d = date('Y-m-d', strtotime('+1 day'));
     $fx = $call('/fixtures', ['date' => $d, 'league' => 39, 'season' => api_season(), 'timezone' => 'Europe/Istanbul']);
     $fx['sample'] = array_map(fn($r) => ($r['fixture']['id'] ?? '') . ' ' . ($r['teams']['home']['name'] ?? '') . '-' . ($r['teams']['away']['name'] ?? ''), (array)($fx['sample'] ?? []));
