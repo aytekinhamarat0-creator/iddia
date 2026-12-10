@@ -19,6 +19,12 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'tg') {
+    $tok = (string)setting('tg_token', '');
+    $o['tg'] = ['token_var' => $tok !== '', 'token_bicim' => (bool)preg_match('/^\d{6,12}:[A-Za-z0-9_-]{30,}$/', $tok), 'token_uzunluk' => strlen($tok), 'bot' => setting('tg_bot', ''), 'site_url' => setting('site_url', ''), 'secret_var' => setting('tg_secret', '') !== ''];
+    foreach (['getMe' => [], 'getWebhookInfo' => []] as $m => $pp) { try { $r = Telegram::api($m, $pp)['result']; $o['tg'][$m] = $m === 'getMe' ? ['username' => $r['username'] ?? null] : array_intersect_key($r, array_flip(['url', 'pending_update_count', 'last_error_date', 'last_error_message'])); } catch (Throwable $e) { $o['tg'][$m . '_hata'] = $e->getMessage(); } }
+    $ch = curl_init('https://api.telegram.org'); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_NOBODY => true]); curl_exec($ch); $o['tg']['erisim'] = curl_errno($ch) ? curl_error($ch) : 'HTTP ' . curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+}
 if (($_POST['test'] ?? '') === 'livesig') { @set_time_limit(300); setting_set('sync_lodds', '2000-01-01'); $o['ls_tick'] = LiveSignals::tick(); $L = LiveSignals::get();
     $o['ls_sample'] = array_map(fn($x) => "{$x['home']} {$x['gh']}-{$x['ga']} {$x['away']} {$x['min']} | {$x['m']} %" . round($x['p'] * 100) . " {$x['src']} " . ($x['odd'] ?? '-'), array_slice($L['list'], 0, 25)); }
 if (($_POST['test'] ?? '') === 'liveodds') {
