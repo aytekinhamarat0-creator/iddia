@@ -132,7 +132,22 @@ function leagues(bool $activeOnly = true): array
     }
     return $c[$k];
 }
-function league_name(string $code): string { return leagues(false)[$code]['name'] ?? $code; }
+/** Lig adı: arşivli liglerde kendi adımız, diğerlerinde API'den gelen "Ülke · Lig" */
+function league_name(string $code, ?array $f = null): string
+{
+    if (isset(leagues(false)[$code])) return leagues(false)[$code]['name'];
+    $fmt = fn($r) => trim((!empty($r['country']) && $r['country'] !== 'World' ? $r['country'] . ' · ' : '') . $r['league_name']);
+    if ($f && !empty($f['league_name'])) return $fmt($f);
+    static $c = [];
+    if (!array_key_exists($code, $c)) { $r = DB::one('SELECT league_name, country FROM fixtures WHERE league_code=? AND league_name IS NOT NULL LIMIT 1', [$code]); $c[$code] = $r ? $fmt($r) : $code; }
+    return $c[$code];
+}
+
+/** Bu ligin arşivi ve modeli var mı (uzman analizi yapılabilir mi)? */
+function analyzable(array $f): bool { return isset(leagues()[$f['league_code']]) && !empty($f['home_id']) && !empty($f['away_id']); }
+
+/** Canlı maç dakikası / durum etiketi */
+function live_label(array $f): string { return $f['status'] === 'HT' ? 'İY' : ((int)$f['minute'] . "'"); }
 
 function initials(string $name): string
 {

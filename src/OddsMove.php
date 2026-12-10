@@ -8,12 +8,10 @@ final class OddsMove
     public const LABEL = ['o1' => 'MS 1', 'ox' => 'MS X', 'o2' => 'MS 2', 'oov' => '2,5 Ü', 'oun' => '2,5 A'];
 
     /** Bültendeki (oranı açıklanmış, başlamamış) maçlar */
-    public static function bulletin(int $days = 3): array
+    public static function bulletin(int $days = 1): array
     {
-        $codes = array_keys(leagues());
-        if (!$codes) return [];
-        return DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? AND o1 IS NOT NULL AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
-            AND league_code IN (" . DB::in($codes) . ') ORDER BY kickoff', array_merge([date('Y-m-d H:i:s', strtotime('-2 hours')), date('Y-m-d 23:59:59', strtotime("+$days days"))], $codes));
+        return DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? AND o1 IS NOT NULL AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO') ORDER BY kickoff",
+            [date('Y-m-d H:i:s', strtotime('-3 hours')), date('Y-m-d 23:59:59', strtotime("+$days days"))]);
     }
 
     /** @return array<int, array<string, array{c:float,o:float,p:float,d:float}>> fixture => key => [şimdi, açılış, önceki, % değişim] */

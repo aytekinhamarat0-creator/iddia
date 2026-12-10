@@ -1,4 +1,5 @@
 <?php
+$gd = $g; // seçili gün ('live' ya da tarih) — aşağıda $g özet grubu için tekrar kullanılıyor
 $n = count($rows);
 $typed = !empty($f['typed']);
 $needOdds = $f && !$manual && (empty($f['o1']) || $typed);
@@ -10,10 +11,10 @@ $resG = ['1' => $is('Maç sonucu', 'MS 1') || $is('Maç sonucu', '1-X') || $is('
          'X' => $is('Maç sonucu', 'MS X') || $is('Maç sonucu', '1-X') || $is('Maç sonucu', 'X-2'),
          '2' => $is('Maç sonucu', 'MS 2') || $is('Maç sonucu', 'X-2') || $is('Maç sonucu', '1-2')];
 // Mevcut seçimi koruyan bağlantılar
-$keep = ['id' => $manual ? null : ($f['api_id'] ?? null), 'k' => $o['k'], 'd' => $o['d'], 'lg' => $o['lg'], 'l' => $o['l'], 'y' => $o['y'], 's' => $o['s']];
+$keep = ['id' => $manual ? null : ($f['api_id'] ?? null), 'g' => $gd, 'k' => $o['k'], 'd' => $o['d'], 'lg' => $o['lg'], 'l' => $o['l'], 'y' => $o['y'], 's' => $o['s']];
 if ($manual || $typed) foreach (['o1', 'ox', 'o2', 'oov', 'oun'] as $k) $keep[$k] = $f[$k];
-$days = [];
-foreach ($list as $x) $days[substr($x['kickoff'], 0, 10)][] = $x;
+$byDay = [];
+foreach ($list as $x) $byDay[$gd === 'live' ? 'live' : league_name($x['league_code'], $x)][] = $x;
 $fl = [];
 $fl[] = 'Eşleşen: ' . implode(', ', array_map(fn($k) => Sheet::ODDS[$k][0], $o['k']));
 $fl[] = Sheet::DIFFS[$o['d']];
@@ -22,7 +23,10 @@ $fl[] = Sheet::YEARS[$o['y']];
 $fl[] = ['near' => 'Oranı en yakın önce', 'date' => 'En yeni önce', 'goals' => 'En gollü önce'][$o['s']];
 $chk = fn(bool $b) => $b ? 'checked' : '';
 // Panel: oran tahtası
-$bl = array_values(array_filter($list, fn($x) => !empty($x['o1'])));
+$bl = $gd === 'live' ? $list : array_values(array_filter($list, fn($x) => !empty($x['o1'])));
+// Sıra: arşivli (bizim) ligler önce, sonra diğerleri lig adına göre; lig içinde saate göre
+$pri = array_flip(array_keys(leagues()));
+usort($bl, fn($a, $b) => [$pri[$a['league_code']] ?? 999, league_name($a['league_code'], $a), $a['kickoff']] <=> [$pri[$b['league_code']] ?? 999, league_name($b['league_code'], $b), $b['kickoff']]);
 $up = $dn = 0; $big = null;
 foreach ($mv as $id => $ks) foreach ($ks as $k => $m) { $d = OddsMove::dir($m); if ($d === 'up') $up++; if ($d === 'dn') $dn++; if (!$big || $m['d'] < $big['d']) $big = ['id' => $id, 'k' => $k] + $m; }
 $byId = array_column($list, null, 'api_id');
@@ -31,9 +35,14 @@ $chip = function (?array $m): string {
     return '<i class="ch">' . ($m['d'] > 0 ? '▲' : '▼') . number_format(abs($m['d']) * 100, 1, ',', '') . '</i>';
 };
 $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
+$dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1, 'g' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 ?>
+<nav class="dsel">
+  <a href="<?= h($dayUrl('live')) ?>" class="lv <?= $gd === 'live' ? 'on' : '' ?>"><i></i>Canlı<b><?= $liveN ?></b></a>
+  <?php foreach ($days as $d): ?><a href="<?= h($dayUrl($d)) ?>" class="<?= $gd === $d ? 'on' : '' ?>"><?= h(rel_day($d)) ?><b><?= $counts[$d] ?? 0 ?></b></a><?php endforeach; ?>
+</nav>
 <div class="pn-kpis">
-  <div class="pn-k"><span>Bültendeki maç</span><b><?= count($bl) ?></b><small><?= count($list) - count($bl) ?> maçın oranı yok</small></div>
+  <div class="pn-k"><span><?= $gd === 'live' ? 'Canlı maç' : 'Bültendeki maç' ?></span><b><?= count($bl) ?></b><small><?= count($list) - count($bl) ?> maçın oranı yok</small></div>
   <div class="pn-k up"><span>Yükselen oran</span><b>▲ <?= $up ?></b><small>açılışa göre</small></div>
   <div class="pn-k dn"><span>Düşen oran</span><b>▼ <?= $dn ?></b><small>açılışa göre</small></div>
   <div class="pn-k <?= $big && $big['d'] < -.004 ? 'dn' : '' ?>"><span>En sert düşüş</span>
@@ -46,14 +55,14 @@ $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' =>
   <?php if (!$bl): ?>
     <p class="pn-empty">Şu an oranı açıklanmış maç yok. Oranlar API'den gelince burada canlı akar; oranı olmayan maçları aşağıdan seçip elle girebilirsin.</p>
   <?php else: ?>
-  <div class="ob-w"><table class="ob" id="ob">
+  <div class="ob-w"><table class="ob" id="ob" data-days="<?= $gd === 'live' ? 1 : max(1, (int)round((strtotime($gd) - strtotime(date('Y-m-d'))) / 86400)) ?>">
     <thead><tr class="ob-col"><th class="rn"></th><th class="l">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
       <tr><th class="rn">1</th><th class="l">Maç</th><th>MS 1</th><th>MS X</th><th>MS 2</th><th>2,5 Ü</th><th>2,5 A</th></tr></thead>
     <tbody>
-    <?php $lastDay = ''; $rn = 1; foreach ($bl as $x): $id = (int)$x['api_id']; $d = substr($x['kickoff'], 0, 10);
-      if ($d !== $lastDay): $lastDay = $d; ?><tr class="ob-d"><td class="rn"><?= ++$rn ?></td><td colspan="6"><?= h(rel_day($d)) ?></td></tr><?php endif; ?>
+    <?php $lastDay = ''; $rn = 1; foreach ($bl as $x): $id = (int)$x['api_id']; $d = league_name($x['league_code'], $x);
+      if ($d !== $lastDay): $lastDay = $d; ?><tr class="ob-d"><td class="rn"><?= ++$rn ?></td><td colspan="6"><?= h($d) ?><?= isset($pri[$x['league_code']]) ? ' <span class="ob-ar">arşivli</span>' : '' ?></td></tr><?php endif; ?>
       <tr data-id="<?= $id ?>" class="<?= !$manual && $f && (int)$f['api_id'] === $id ? 'on' : '' ?>" onclick="location.href='<?= h($selUrl($id)) ?>'">
-        <td class="rn"><?= ++$rn ?></td><td class="l"><span class="ob-tm"><?= substr($x['kickoff'], 11, 5) ?> <em><?= h($x['league_code']) ?></em></span><b><?= h($x['home_name']) ?></b><b><?= h($x['away_name']) ?></b></td>
+        <td class="rn"><?= ++$rn ?></td><td class="l"><span class="ob-tm"><?php if (is_live($x)): ?><span class="ob-lv"><?= live_label($x) ?></span><?php else: ?><?= substr($x['kickoff'], 11, 5) ?><?php endif; ?> <em title="<?= h(league_name($x['league_code'], $x)) ?>"><?= h($x['league_code'][0] === 'A' ? '' : $x['league_code']) ?></em></span><b><?= h($x['home_name']) ?><?php if (is_live($x)): ?><span class="ob-sc"><?= (int)$x['gh'] ?></span><?php endif; ?></b><b><?= h($x['away_name']) ?><?php if (is_live($x)): ?><span class="ob-sc"><?= (int)$x['ga'] ?></span><?php endif; ?></b></td>
         <?php foreach (OddsMove::KEYS as $k): $m = $mv[$id][$k] ?? null; ?>
           <td class="oc <?= $m ? OddsMove::dir($m) : '' ?>" data-k="<?= $k ?>" data-v="<?= $m ? $m['c'] : '' ?>" data-o="<?= $m ? $m['o'] : '' ?>"><b><?= $m ? odd($m['c']) : '–' ?></b><?= $m ? $chip($m) : '' ?></td>
         <?php endforeach; ?>
@@ -71,7 +80,7 @@ $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' =>
       <select onchange="if(this.value)location.href=this.value">
         <?php if ($manual): ?><option value="">Elle girilen oranlar</option><?php endif; ?>
         <?php if (!$list): ?><option value="">Oranı açıklanmış maç yok</option><?php endif; ?>
-        <?php foreach ($days as $d => $fs): ?><optgroup label="<?= h(rel_day($d)) ?>">
+        <?php foreach ($byDay as $d => $fs): ?><optgroup label="<?= h($d === 'live' ? 'Canlı' : $d) ?>">
           <?php foreach ($fs as $x): ?><option value="<?= h(url('sheet', ['id' => $x['api_id']] + array_diff_key($keep, ['id' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]))) ?>" <?= !$manual && $f && (int)$f['api_id'] === (int)$x['api_id'] ? 'selected' : '' ?>><?= substr($x['kickoff'], 11, 5) ?> · <?= h($x['home_name']) ?> – <?= h($x['away_name']) ?><?= $x['o1'] ? '' : ' · oran yok' ?></option><?php endforeach; ?>
         </optgroup><?php endforeach; ?>
       </select>
@@ -89,7 +98,7 @@ $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' =>
   </form>
 
   <?php if ($f): ?>
-  <div class="sx-meta"><?= $manual ? 'Elle girilen oranlar' : h(league_name($f['league_code'])) . ' · ' . h(tr_date(substr($f['kickoff'], 0, 10))) . ' ' . substr($f['kickoff'], 11, 5) ?></div>
+  <div class="sx-meta"><?= $manual ? 'Elle girilen oranlar' : h(league_name($f['league_code'], $f)) . ' · ' . h(tr_date(substr($f['kickoff'], 0, 10))) . ' ' . substr($f['kickoff'], 11, 5) ?></div>
   <?php if (!$manual): ?><div class="sx-teams"><b><?= h($f['home_name']) ?></b><i>vs</i><b><?= h($f['away_name']) ?></b></div><?php endif; ?>
   <div class="sx-odds">
     <?php foreach (['o1' => ['MS 1', 'p1'], 'ox' => ['MS X', 'px'], 'o2' => ['MS 2', 'p2'], 'oov' => ['2,5 Üst', 'po'], 'oun' => ['2,5 Alt', 'pu'], 'oby' => ['KG Var', 'pk'], 'obn' => ['KG Yok', 'pk']] as $k => [$lb, $cl]): if (empty($f[$k])) continue; ?>

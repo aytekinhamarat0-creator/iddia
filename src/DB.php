@@ -68,6 +68,8 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v4: tüm ligler — fikstürde lig adı ve ülke
+        foreach (['league_name VARCHAR(100) NULL', 'country VARCHAR(60) NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE fixtures ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v3: openfootball kaldırıldı — ondan gelen fikstür, sonuç ve ayarları bir kez temizle
         if (!self::val("SELECT v FROM settings WHERE k = 'cleanup_v3'")) {
             self::pdo()->exec('DELETE FROM fixtures WHERE api_id < 0');
@@ -79,7 +81,7 @@ final class DB
             self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('cleanup_v3', '1')");
         }
         $idx = ['ix_m_odds ON matches (o1, o2)', 'ix_m_home ON matches (home_id, match_date)', 'ix_m_away ON matches (away_id, match_date)',
-                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)'];
+                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_f_st ON fixtures (status, kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)'];
         foreach ($idx as $i) {
             try { self::pdo()->exec(($sq ? 'CREATE INDEX IF NOT EXISTS ' : 'CREATE INDEX ') . $i); } catch (PDOException $e) { /* var */ }
         }

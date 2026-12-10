@@ -51,6 +51,11 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-f]')
       var tr=ob.querySelector('tr[data-id="'+id+'"]');if(!tr)return;
       Object.keys(data.f[id]).forEach(function(k){var td=tr.querySelector('td[data-k="'+k+'"]');if(td)paint(td,data.f[id][k].c,data.f[id][k].o)});
     });
+    Object.keys(data.l||{}).forEach(function(id){
+      var tr=ob.querySelector('tr[data-id="'+id+'"]');if(!tr)return;var L=data.l[id],sc=tr.querySelectorAll('.ob-sc'),lb=tr.querySelector('.ob-lv');
+      if(sc.length===2){[0,1].forEach(function(i){if(sc[i].textContent!=String(L[i])){sc[i].textContent=L[i];sc[i].classList.remove('gl');void sc[i].offsetWidth;sc[i].classList.add('gl')}})}
+      if(lb)lb.textContent=L[2];
+    });
     var t=document.getElementById('obt');if(t)t.textContent='güncellendi '+(data.t||'').slice(0,5);
   }
   if(window.OL_DEMO){ // önizleme: oranlar küçük adımlarla oynar
@@ -64,7 +69,7 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-f]')
   }
   setInterval(function(){
     if(document.hidden)return;
-    fetch('index.php?p=odds_feed',{credentials:'same-origin'}).then(function(r){return r.json()}).then(apply).catch(function(){});
+    fetch('index.php?p=odds_feed&days='+(ob.dataset.days||1),{credentials:'same-origin'}).then(function(r){return r.json()}).then(apply).catch(function(){});
   },30000);
 })();
 /* Formül çubuğu: dokunulan hücrenin adresi ve içeriği */

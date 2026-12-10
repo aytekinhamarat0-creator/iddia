@@ -6,6 +6,14 @@ final class Sync
 {
     /** plan => [fikstür+oran aralığı (sn), canlı aralığı (sn)] */
     private const PACE = ['free' => [8 * 3600, 900], 'pro' => [2 * 3600, 60], 'ultra' => [3600, 30], 'mega' => [1800, 30]];
+    /** Kaç gün ileriye bakılır; yakın günler her turda, uzak günler 6 saatte bir */
+    public const DAYS = 7;
+    private const NEAR = 2;
+    private const FAR_EVERY = 6 * 3600;
+    private const STALE_EVERY = 300;
+
+    /** Ücretsiz planda yalnız seçili ligler, ücretlide bütün maçlar */
+    public static function allLeagues(): bool { return Api::plan() !== 'free'; }
 
     /** Gerekiyorsa güncelle (cron veya sayfa açılışı tetikler) */
     public static function tick(bool $force = false): array
@@ -17,10 +25,19 @@ final class Sync
             if (self::due('sync_fixtures', $fx) || $force) {
                 if ($force) setting_set('sync_fixtures', date('Y-m-d H:i:s'));
                 setting_set('last_error', '');
-                foreach ([0, 1, 2] as $d) {
+                $days = self::allLeagues() ? self::DAYS : self::NEAR;
+                $far = $days > self::NEAR && (self::due('sync_far', self::FAR_EVERY) || $force);
+                for ($d = 0; $d < $days; $d++) {
                     $day = date('Y-m-d', strtotime("+$d day"));
-                    $log[] = "$day: " . self::fixtures($day) . ' maç, ' . self::odds($day) . ' oran';
+                    $n = self::fixtures($day);
+                    $log[] = "$day: $n maç" . ($d < self::NEAR || $far ? ', ' . self::odds($day) . ' oran' : '');
                 }
+            }
+            // Arşivi olmayan liglerin eski maçlarını temizle (tablo şişmesin)
+            if (self::due('sync_clean', 6 * 3600)) {
+                $old = date('Y-m-d H:i:s', strtotime('-3 days'));
+                DB::q("DELETE FROM odds_history WHERE fixture_id IN (SELECT api_id FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?)", [$old]);
+                DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?", [$old]);
             }
             if (self::liveWindow() && self::due('sync_live', $lv)) $log[] = 'Canlı: ' . self::live() . ' maç';
         } catch (Throwable $e) {
@@ -55,12 +72,18 @@ final class Sync
     public static function fixtures(string $date): int
     {
         $j = Api::get('/fixtures', ['date' => $date, 'timezone' => 'Europe/Istanbul']);
-        $map = self::map(); $n = 0;
-        foreach ($j['response'] ?? [] as $f) {
-            $lg = $map[(int)($f['league']['id'] ?? 0)] ?? null;
-            if ($lg) { self::save($f, $lg); $n++; }
-        }
+        $n = 0;
+        foreach ($j['response'] ?? [] as $f) if ($lg = self::code($f)) { self::save($f, $lg); $n++; }
         return $n;
+    }
+
+    /** Bizim lig kodu; arşivi olmayan ligler "A" + API lig numarası. Ücretsiz planda yalnız seçili ligler. */
+    private static function code(array $f): ?string
+    {
+        static $map = null; $map ??= self::map();
+        $id = (int)($f['league']['id'] ?? 0);
+        if (isset($map[$id])) return $map[$id];
+        return $id && self::allLeagues() ? 'A' . $id : null;
     }
 
     public static function save(array $f, string $lg): void
@@ -73,7 +96,9 @@ final class Sync
             'status' => $f['fixture']['status']['short'] ?? 'NS', 'minute' => $f['fixture']['status']['elapsed'] ?? null,
             'gh' => $f['goals']['home'] ?? null, 'ga' => $f['goals']['away'] ?? null,
             'hth' => $f['score']['halftime']['home'] ?? null, 'hta' => $f['score']['halftime']['away'] ?? null, 'updated_at' => date('Y-m-d H:i:s'),
+            'league_name' => mb_substr((string)($f['league']['name'] ?? ''), 0, 100) ?: null, 'country' => mb_substr((string)($f['league']['country'] ?? ''), 0, 60) ?: null,
         ];
+        $known = $lg[0] !== 'A';
         if (!empty($f['events'])) {
             $rh = $ra = 0; $hid = $f['teams']['home']['id'] ?? null;
             foreach ($f['events'] as $e) if (($e['type'] ?? '') === 'Card' && in_array($e['detail'] ?? '', ['Red Card', 'Second Yellow card'], true)) {
@@ -82,10 +107,10 @@ final class Sync
             $row['red_h'] = $rh; $row['red_a'] = $ra;
         }
         $ex = DB::one('SELECT home_id, away_id FROM fixtures WHERE api_id=?', [$id]);
-        if (!$ex || !$ex['home_id']) $row['home_id'] = TeamMatcher::resolve($row['home_name'], $lg);
-        if (!$ex || !$ex['away_id']) $row['away_id'] = TeamMatcher::resolve($row['away_name'], $lg);
+        if ($known && (!$ex || !$ex['home_id'])) $row['home_id'] = TeamMatcher::resolve($row['home_name'], $lg);
+        if ($known && (!$ex || !$ex['away_id'])) $row['away_id'] = TeamMatcher::resolve($row['away_name'], $lg);
         if ($ex) DB::update('fixtures', $row, 'api_id=?', [$id]); else DB::insert('fixtures', $row + ['api_id' => $id]);
-        if (in_array($row['status'], ['FT', 'AET', 'PEN'], true)) self::archive($id);
+        if ($known && in_array($row['status'], ['FT', 'AET', 'PEN'], true)) self::archive($id);
     }
 
     /** Biten maçı arşive ekle ki model güncel kalsın */
@@ -104,6 +129,16 @@ final class Sync
 
     public static function odds(string $date): int
     {
+        if (self::allLeagues()) {
+            // Tüm liglerin o günkü oranları (sayfa başına 10 maç)
+            $n = 0; $page = 1;
+            do {
+                $j = Api::get('/odds', ['date' => $date, 'bookmaker' => (int)setting('bookmaker', 8), 'timezone' => 'Europe/Istanbul', 'page' => $page]);
+                foreach ($j['response'] ?? [] as $r) if (self::applyOdds($r)) $n++;
+                $total = (int)($j['paging']['total'] ?? 1);
+            } while (++$page <= min($total, 40));
+            return $n;
+        }
         $codes = array_column(DB::all('SELECT DISTINCT league_code FROM fixtures WHERE kickoff BETWEEN ? AND ?', [$date . ' 00:00:00', $date . ' 23:59:59']), 'league_code');
         $lg = leagues(); $n = 0;
         foreach ($codes as $c) {
@@ -144,18 +179,16 @@ final class Sync
     public static function live(): int
     {
         $j = Api::get('/fixtures', ['live' => 'all', 'timezone' => 'Europe/Istanbul']);
-        $map = self::map(); $seen = [];
-        foreach ($j['response'] ?? [] as $f) {
-            $lg = $map[(int)($f['league']['id'] ?? 0)] ?? null;
-            if ($lg) { self::save($f, $lg); $seen[] = (int)$f['fixture']['id']; }
-        }
+        $seen = [];
+        foreach ($j['response'] ?? [] as $f) if ($lg = self::code($f)) { self::save($f, $lg); $seen[] = (int)$f['fixture']['id']; }
+        if (!self::due('sync_stale', self::STALE_EVERY)) return count($seen);
         // Listeden düşen (bitmiş olabilecek) maçları kontrol et
         $open = array_map('intval', array_column(DB::all("SELECT api_id FROM fixtures WHERE api_id>0 AND kickoff BETWEEN ? AND ? AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
             AND (status NOT IN ('NS','TBD') OR kickoff < ?)",
             [date('Y-m-d H:i:s', strtotime('-6 hours')), date('Y-m-d H:i:s'), date('Y-m-d H:i:s', strtotime('-100 minutes'))]), 'api_id'));
-        foreach (array_chunk(array_values(array_diff($open, $seen)), 20) as $ids) {
+        foreach (array_slice(array_chunk(array_values(array_diff($open, $seen)), 20), 0, 3) as $ids) {
             $k = Api::get('/fixtures', ['ids' => implode('-', $ids), 'timezone' => 'Europe/Istanbul']);
-            foreach ($k['response'] ?? [] as $f) if ($lg = $map[(int)($f['league']['id'] ?? 0)] ?? null) self::save($f, $lg);
+            foreach ($k['response'] ?? [] as $f) if ($lg = self::code($f)) self::save($f, $lg);
         }
         return count($seen);
     }

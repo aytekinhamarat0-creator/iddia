@@ -33,7 +33,7 @@ $hit30 = $perf['n'] ? $perf['hit'] / $perf['n'] : null;
   <a class="pk" href="<?= url('match', ['id' => $f['api_id']]) ?>">
     <div class="rate"><b><?= $pp ?><small>%</small></b><span>başarı</span><i style="width:<?= $pp ?>%"></i></div>
     <div class="pk-m">
-      <div class="pk-top"><span class="pk-n"><?= $i + 1 ?></span><?= h(league_name($f['league_code'])) ?> · <?= substr($f['kickoff'], 11, 5) ?></div>
+      <div class="pk-top"><span class="pk-n"><?= $i + 1 ?></span><?= h(league_name($f['league_code'], $f)) ?> · <?= substr($f['kickoff'], 11, 5) ?></div>
       <div class="pk-t"><?= h($f['home_name']) ?> – <?= h($f['away_name']) ?></div>
       <div class="pk-p"><b><?= h(Engine::label($t['k'])) ?></b><?php if ($t['odd']): ?><em><?= odd($t['odd']) ?></em><?php endif; ?><span><?= $t['hits'] ?>/<?= $t['n'] ?> benzer maçta tuttu</span></div>
     </div>
@@ -59,7 +59,7 @@ $hit30 = $perf['n'] ? $perf['hit'] / $perf['n'] : null;
 <div class="card">
   <?php foreach ($lives as $r): $f = $r['f']; ?>
   <a class="vrow" href="<?= url('match', ['id' => $f['api_id']]) ?>">
-    <div class="m"><b><?= h($f['home_name']) ?> <?= (int)$f['gh'] ?> – <?= (int)$f['ga'] ?> <?= h($f['away_name']) ?></b><small><?= h(league_name($f['league_code'])) ?></small></div>
+    <div class="m"><b><?= h($f['home_name']) ?> <?= (int)$f['gh'] ?> – <?= (int)$f['ga'] ?> <?= h($f['away_name']) ?></b><small><?= h(league_name($f['league_code'], $f)) ?></small></div>
     <span class="live"><?= $f['status'] === 'HT' ? 'İY' : (int)$f['minute'] . "'" ?></span>
   </a>
   <?php endforeach; ?>

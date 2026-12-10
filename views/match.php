@@ -27,7 +27,7 @@ $cmp = [
 ?>
 <section class="mh">
   <a class="bk" href="<?= url('matches', ['d' => substr($f['kickoff'], 0, 10)]) ?>"><?= icon('back') ?>Maçlar</a>
-  <div class="meta"><?= h(league_name($f['league_code'])) ?> · <?= h(tr_date(substr($f['kickoff'], 0, 10))) ?> <?= substr($f['kickoff'], 11, 5) ?><?php if (is_live($f)): ?> · <b><?= $f['status'] === 'HT' ? 'devre arası' : (int)$f['minute'] . "' canlı" ?></b><?php elseif (is_done($f)): ?> · maç sonu<?php endif; ?></div>
+  <div class="meta"><?= h(league_name($f['league_code'], $f)) ?> · <?= h(tr_date(substr($f['kickoff'], 0, 10))) ?> <?= substr($f['kickoff'], 11, 5) ?><?php if (is_live($f)): ?> · <b><?= $f['status'] === 'HT' ? 'devre arası' : (int)$f['minute'] . "' canlı" ?></b><?php elseif (is_done($f)): ?> · maç sonu<?php endif; ?></div>
   <div class="vs"><b><?= h($f['home_name']) ?></b><span><?= $f['gh'] !== null ? (int)$f['gh'] . ' – ' . (int)$f['ga'] : 'vs' ?></span><b><?= h($f['away_name']) ?></b></div>
   <?php if ($f['o1']): ?><div class="od"><span>1 · <?= odd($f['o1']) ?></span><span>X · <?= odd($f['ox']) ?></span><span>2 · <?= odd($f['o2']) ?></span><?php if ($f['oov']): ?><span>2,5Ü · <?= odd($f['oov']) ?></span><span>2,5A · <?= odd($f['oun']) ?></span><?php endif; ?></div><?php endif; ?>
 </section>
