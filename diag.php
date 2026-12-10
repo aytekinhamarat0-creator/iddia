@@ -1,0 +1,38 @@
+<?php
+/** Teşhis: yalnız yayın anahtarıyla (POST) çalışır, gizli bilgi döndürmez. GitHub → Actions → "Teşhis" ile çağrılır. */
+declare(strict_types=1);
+header('Content-Type: application/json; charset=utf-8');
+$kf = __DIR__ . '/storage/deploy.key';
+$k = is_file($kf) ? trim((string)file_get_contents($kf)) : '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || strlen($k) < 32 || !hash_equals($k, (string)($_POST['key'] ?? ''))) { http_response_code(403); exit('{"ok":false}'); }
+require __DIR__ . '/src/bootstrap.php';
+$o = ['php' => PHP_VERSION, 'zip' => class_exists('ZipArchive'), 'curl' => function_exists('curl_init'), 'now' => date('Y-m-d H:i:s'), 'season' => season_code() . ' / api ' . api_season()];
+$key = (string)setting('api_key', '');
+$o['api'] = ['key_len' => strlen($key), 'key_end' => $key ? substr($key, -4) : '', 'mode' => setting('api_mode', 'direct'), 'plan' => Api::plan(), 'used_today' => Api::used(), 'bookmaker' => setting('bookmaker', '8'),
+             'last_error' => setting('last_error', ''), 'sync_fixtures' => setting('sync_fixtures', ''), 'tick_at' => setting('tick_at', '')];
+$o['leagues'] = array_map(fn($l) => ($l['api_id'] ?? '-') . ($l['active'] ? '' : ' (kapalı)'), leagues(false));
+$o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_odds' => (int)DB::val('SELECT COUNT(*) FROM matches WHERE o1 IS NOT NULL'),
+    'fx_api' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND kickoff>=?', [date('Y-m-d')]),
+    'fx_api_odds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
+    'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === '1' && $key !== '' && $key !== 'demo') {
+    $call = function (string $path, array $p) use ($key) {
+        $rapid = setting('api_mode', 'direct') === 'rapidapi';
+        $url = ($rapid ? 'https://api-football-v1.p.rapidapi.com/v3' : 'https://v3.football.api-sports.io') . $path . ($p ? '?' . http_build_query($p) : '');
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_HTTPHEADER => $rapid ? ['x-rapidapi-key: ' . $key, 'x-rapidapi-host: api-football-v1.p.rapidapi.com'] : ['x-apisports-key: ' . $key]]);
+        $b = curl_exec($ch); $c = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $e = curl_error($ch); curl_close($ch);
+        $j = json_decode((string)$b, true);
+        return ['http' => $c, 'curl' => $e, 'errors' => $j['errors'] ?? null, 'results' => $j['results'] ?? null, 'paging' => $j['paging'] ?? null, 'sample' => is_array($j['response'] ?? null) ? array_slice($j['response'], 0, 1) : ($j['response'] ?? substr((string)$b, 0, 200))];
+    };
+    $o['t_status'] = $call('/status', []);
+    if (isset($o['t_status']['sample']['subscription'])) $o['t_status']['sample'] = ['plan' => $o['t_status']['sample']['subscription']['plan'] ?? null, 'requests' => $o['t_status']['sample']['requests'] ?? null];
+    $d = date('Y-m-d', strtotime('+1 day'));
+    $fx = $call('/fixtures', ['date' => $d, 'league' => 39, 'season' => api_season(), 'timezone' => 'Europe/Istanbul']);
+    $fx['sample'] = array_map(fn($r) => ($r['fixture']['id'] ?? '') . ' ' . ($r['teams']['home']['name'] ?? '') . '-' . ($r['teams']['away']['name'] ?? ''), (array)($fx['sample'] ?? []));
+    $o['t_fixtures_E0_' . $d] = $fx;
+    $od = $call('/odds', ['league' => 39, 'season' => api_season(), 'date' => $d, 'bookmaker' => (int)setting('bookmaker', 8)]);
+    $od['sample'] = array_map(fn($r) => ($r['fixture']['id'] ?? '') . ' bets:' . count($r['bookmakers'][0]['bets'] ?? []), (array)($od['sample'] ?? []));
+    $o['t_odds_E0_' . $d] = $od;
+}
+echo json_encode(['ok' => true] + $o, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

@@ -1,0 +1,16 @@
+name: Teşhis
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "API'ye deneme isteği at (3 istek harcar)"
+        default: "1"
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Siteyi kontrol et
+        env:
+          URL: ${{ secrets.DEPLOY_URL }}
+          KEY: ${{ secrets.DEPLOY_KEY }}
+        run: curl -sS -A "OranLab-Diag" -F "key=$KEY" -F "test=${{ inputs.test }}" "${URL%deploy.php}diag.php"
