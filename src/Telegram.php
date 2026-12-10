@@ -25,11 +25,14 @@ final class Telegram
     /** Yönetici: anahtarı kaydet, botu doğrula, webhook kur */
     public static function setup(string $token, string $base): string
     {
-        setting_set('tg_token', trim($token));
+        $token = preg_replace('/\s+/', '', $token); // kopyalarken araya giren boşluk/satır sonlarını temizle
+        if (!preg_match('/^\d{6,12}:[A-Za-z0-9_-]{30,}$/', $token)) throw new RuntimeException('Anahtar biçimi hatalı. BotFather\'ın verdiği anahtar "123456789:AA..." şeklinde, boşluksuz olmalı.');
+        setting_set('tg_token', $token);
         $me = self::api('getMe');
         setting_set('tg_bot', (string)$me['result']['username']);
         $sec = (string)setting('tg_secret', '');
         if ($sec === '') { $sec = bin2hex(random_bytes(16)); setting_set('tg_secret', $sec); }
+        $base = preg_replace('~^http://~', 'https://', $base); // Telegram yalnız https adrese bağlanır
         self::api('setWebhook', ['url' => rtrim($base, '/') . '/tg.php', 'secret_token' => $sec, 'allowed_updates' => ['message']]);
         self::api('setMyCommands', ['commands' => [['command' => 'durum', 'description' => 'Bağlantı ve filtrelerim'], ['command' => 'dur', 'description' => 'Bildirimleri kapat']]]);
         return (string)$me['result']['username'];
