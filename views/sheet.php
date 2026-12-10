@@ -43,8 +43,9 @@ $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1,
 </nav>
 <div class="pn-kpis">
   <div class="pn-k"><span><?= $gd === 'live' ? 'Canlı maç' : 'Bültendeki maç' ?></span><b><?= count($bl) ?></b><small><?= count($list) - count($bl) ?> maçın oranı yok</small></div>
-  <div class="pn-k up"><span>Yükselen oran</span><b>▲ <?= $up ?></b><small>açılışa göre</small></div>
-  <div class="pn-k dn"><span>Düşen oran</span><b>▼ <?= $dn ?></b><small>açılışa göre</small></div>
+  <?php $since = DB::val('SELECT MIN(taken_at) FROM odds_history'); $sinceTxt = $since ? (substr($since, 0, 10) === date('Y-m-d') ? 'bugün ' . substr($since, 11, 5) : date('d.m H:i', strtotime($since))) . "'den beri" : 'ilk kayıttan beri'; ?>
+  <div class="pn-k up"><span>Yükselen oran</span><b>▲ <?= $up ?></b><small><?= h($sinceTxt) ?></small></div>
+  <div class="pn-k dn"><span>Düşen oran</span><b>▼ <?= $dn ?></b><small><?= h($sinceTxt) ?></small></div>
   <div class="pn-k <?= $big && $big['d'] < -.004 ? 'dn' : '' ?>"><span>En sert düşüş</span>
     <?php if ($big && $big['d'] < -.004 && isset($byId[$big['id']])): $bf = $byId[$big['id']]; ?><b><?= spct($big['d']) ?></b><small><?= h($bf['home_name']) ?> · <?= OddsMove::LABEL[$big['k']] ?></small>
     <?php else: ?><b>–</b><small>hareket yok</small><?php endif; ?></div>
@@ -136,7 +137,8 @@ $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1,
   <div class="card empty"><b>Bu oranlarla oynanmış maç bulunamadı</b><p>Filtrelerden oran farkını büyüt, daha az oran eşleştir veya dönemi genişlet.</p></div>
 <?php else: ?>
 
-<div class="sx-head"><h2><span><?= $n ?></span> benzer maç</h2><span class="sx-leg"><i class="g1"></i>%60+ <i class="g2"></i>%75+ · hücreye dokun, maçları süz</span></div>
+<?php if ($favs !== null): ?><div id="favbox" data-f="<?= (int)$f['api_id'] ?>" data-t="<?= h(csrf()) ?>" hidden></div><?php endif; ?>
+<div class="sx-head"><h2><span><?= $n ?></span> benzer maç</h2><span class="sx-leg"><i class="g1"></i>%60+ <i class="g2"></i>%75+ · hücreye dokun, maçları süz<?= $favs !== null ? ' · ☆ favoriye ekle' : '' ?></span></div>
 <?php if ($high): ?><div class="sx-high"><?php foreach (array_slice($high, 0, 6) as $x): ?><button type="button" class="<?= Sheet::tone($x['p'], $x['n']) ?>" data-f="<?= h($x['lb']) ?>"><?= h($x['lb']) ?><b><?= pct($x['p']) ?></b></button><?php endforeach; ?></div><?php endif; ?>
 
 <?php foreach ($sum as $g => $cols): ?>
@@ -144,9 +146,12 @@ $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1,
   <h3><?= h($g) ?></h3>
   <div class="sx-cells">
     <?php foreach ($cols as $lb => $c): ?>
+      <div class="sx-cw">
       <button type="button" class="sx-cell <?= Sheet::tone($c['p'], $c['n']) ?>" data-f="<?= h($lb) ?>">
         <span><?= h($lb) ?></span><b><?= $c['p'] === null ? '–' : pct($c['p']) ?></b><small><?= $c['hit'] ?>/<?= $c['n'] ?></small>
       </button>
+      <?php if ($favs !== null): ?><button type="button" class="fav <?= isset($favs[$lb]) ? 'on' : '' ?>" data-fav="<?= h($lb) ?>" data-pr="<?= $c['p'] === null ? '' : round($c['p'], 4) ?>" data-n="<?= $c['n'] ?>" aria-label="<?= h($lb) ?> favorilere ekle"><?= icon('star') ?></button><?php endif; ?>
+      </div>
     <?php endforeach; ?>
   </div>
 </section>

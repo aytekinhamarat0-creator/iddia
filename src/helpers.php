@@ -176,6 +176,7 @@ function icon(string $n): string
     static $i = [
         'today' => '<path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/>',
         'list' => '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+        'star' => '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
         'grid' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>',
         'chart' => '<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
         'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',

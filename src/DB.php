@@ -63,6 +63,7 @@ final class DB
                status VARCHAR(6) NOT NULL DEFAULT 'NS', minute $I NULL, gh $I NULL, ga $I NULL, hth $I NULL, hta $I NULL, red_h $I NOT NULL DEFAULT 0, red_a $I NOT NULL DEFAULT 0,
                o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL, oby $D NULL, obn $D NULL, updated_at DATETIME NULL)",
             "odds_history (id $pk, fixture_id $I NOT NULL, taken_at DATETIME NOT NULL, o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL)",
+            "favorites (id $pk, user_id $I NOT NULL, fixture_id $I NOT NULL, market VARCHAR(20) NOT NULL, prob $D NULL, n $I NULL, odd $D NULL, created_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (user_id, fixture_id, market))",
             "predictions (id $pk, fixture_id $I NOT NULL, kind VARCHAR(8) NOT NULL, market VARCHAR(10) NOT NULL, prob $D NOT NULL, odd $D NULL, kickoff DATETIME NOT NULL, created_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (fixture_id, kind))",
         ];
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
@@ -81,7 +82,7 @@ final class DB
             self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('cleanup_v3', '1')");
         }
         $idx = ['ix_m_odds ON matches (o1, o2)', 'ix_m_home ON matches (home_id, match_date)', 'ix_m_away ON matches (away_id, match_date)',
-                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_f_st ON fixtures (status, kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)'];
+                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_f_st ON fixtures (status, kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)', 'ix_fav_u ON favorites (user_id, result)'];
         foreach ($idx as $i) {
             try { self::pdo()->exec(($sq ? 'CREATE INDEX IF NOT EXISTS ' : 'CREATE INDEX ') . $i); } catch (PDOException $e) { /* var */ }
         }

@@ -88,3 +88,17 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-f]')
     }else{nm.textContent='Σ';v.textContent='=EĞERSAY("'+(td.dataset.f||'')+'") → '+td.innerText.replace(/\s+/g,' ').trim()}
   });
 })();
+/* Favori yıldızı */
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-fav]');if(!b)return;e.stopPropagation();e.preventDefault();
+  var box=document.getElementById('favbox');if(!box)return;
+  var fd=new FormData();fd.append('_t',box.dataset.t);fd.append('f',box.dataset.f);fd.append('m',b.dataset.fav);fd.append('pr',b.dataset.pr||'');fd.append('n',b.dataset.n||'');
+  b.classList.toggle('on');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
+  fetch('index.php?p=fav',{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){
+    if(!d.ok){b.classList.toggle('on');return}
+    b.classList.toggle('on',d.on);
+    var t=document.createElement('div');t.className='toast';t.textContent=(d.on?'★ Favorilere eklendi: ':'Favoriden çıkarıldı: ')+b.dataset.fav;document.body.appendChild(t);setTimeout(function(){t.remove()},1800);
+    var c=document.getElementById('favN');
+    if(c){c.textContent=d.count;c.hidden=!d.count}else if(d.count){var a=document.querySelector('.tabbar a[href*="favorites"]');if(a){var s=document.createElement('span');s.className='cnt';s.id='favN';s.textContent=d.count;a.appendChild(s)}}
+  }).catch(function(){b.classList.toggle('on')});
+},true);

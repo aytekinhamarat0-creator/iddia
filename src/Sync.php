@@ -11,6 +11,8 @@ final class Sync
     private const NEAR = 2;
     private const FAR_EVERY = 6 * 3600;
     private const STALE_EVERY = 300;
+    /** Yakın günlerin oran yenileme aralığı (sn) */
+    private const ODDS_EVERY = ['pro' => 1800, 'ultra' => 900, 'mega' => 600];
 
     /** Ücretsiz planda yalnız seçili ligler, ücretlide bütün maçlar */
     public static function allLeagues(): bool { return Api::plan() !== 'free'; }
@@ -32,12 +34,16 @@ final class Sync
                     $n = self::fixtures($day);
                     $log[] = "$day: $n maç" . ($d < self::NEAR || $far ? ', ' . self::odds($day) . ' oran' : '');
                 }
+                setting_set('sync_odds', date('Y-m-d H:i:s'));
+            } elseif (self::allLeagues() && self::due('sync_odds', self::ODDS_EVERY[Api::plan()] ?? 1800)) {
+                // Yakın günlerin oranları sık yenilenir: yükselen/düşen oranlar buradan doğar
+                for ($d = 0; $d < self::NEAR; $d++) { $day = date('Y-m-d', strtotime("+$d day")); $log[] = "$day: " . self::odds($day) . ' oran'; }
             }
             // Arşivi olmayan liglerin eski maçlarını temizle (tablo şişmesin)
             if (self::due('sync_clean', 6 * 3600)) {
                 $old = date('Y-m-d H:i:s', strtotime('-3 days'));
                 DB::q("DELETE FROM odds_history WHERE fixture_id IN (SELECT api_id FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?)", [$old]);
-                DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?", [$old]);
+                DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ? AND api_id NOT IN (SELECT fixture_id FROM favorites)", [$old]);
             }
             if (self::liveWindow() && self::due('sync_live', $lv)) $log[] = 'Canlı: ' . self::live() . ' maç';
         } catch (Throwable $e) {
@@ -45,6 +51,7 @@ final class Sync
             $log[] = 'Hata: ' . $e->getMessage();
         }
         $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
+        $log[] = 'Sonuçlanan favori: ' . Favorites::settle();
         return $log;
     }
 

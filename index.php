@@ -134,7 +134,24 @@ case 'sheet':
     $rows = $f && !empty($f['o1']) ? Sheet::rows($f, $o) : [];
     $sum = Sheet::summary($rows);
     $mv = OddsMove::of($list);
-    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts'));
+    $favs = $f && !$manual && (int)$f['api_id'] > 0 ? Favorites::of((int)Auth::user()['id'], (int)$f['api_id']) : null;
+    view('sheet', compact('list', 'f', 'o', 'rows', 'sum', 'manual', 'mv', 'g', 'days', 'liveN', 'counts', 'favs'));
+    break;
+
+case 'fav':
+    if (!$post) redirect(url('favorites'));
+    $m = (string)($_POST['m'] ?? '');
+    if (!Favorites::valid($m)) json_out(['ok' => false, 'msg' => 'Geçersiz seçenek']);
+    $on = Favorites::toggle((int)Auth::user()['id'], (int)($_POST['f'] ?? 0), $m,
+        isset($_POST['pr']) && $_POST['pr'] !== '' ? (float)$_POST['pr'] : null, isset($_POST['n']) && $_POST['n'] !== '' ? (int)$_POST['n'] : null);
+    if (!empty($_POST['back'])) { flash($on ? 'Favoriye eklendi' : 'Favoriden çıkarıldı'); redirect(url('favorites')); }
+    json_out(['ok' => true, 'on' => $on, 'count' => (int)DB::val('SELECT COUNT(*) FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']])]);
+
+case 'favorites':
+    Favorites::settle();
+    $tab = ($_GET['t'] ?? '') === 'done' ? 'done' : 'open';
+    $all = Favorites::list((int)Auth::user()['id']);
+    view('favorites', compact('all', 'tab'));
     break;
 
 case 'odds_feed':
