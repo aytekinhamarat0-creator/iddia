@@ -43,11 +43,11 @@ final class Sync
             if (self::due('sync_clean', 6 * 3600)) {
                 $old = date('Y-m-d H:i:s', strtotime('-3 days'));
                 DB::q("DELETE FROM odds_history WHERE fixture_id IN (SELECT api_id FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ?)", [$old]);
-                DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ? AND api_id NOT IN (SELECT fixture_id FROM favorites)", [$old]);
+                DB::q("DELETE FROM fixtures WHERE league_code LIKE 'A%' AND kickoff < ? AND api_id NOT IN (SELECT fixture_id FROM favorites) AND api_id NOT IN (SELECT fixture_id FROM signal_log WHERE result IS NULL)", [$old]);
             }
             if (self::liveWindow() && self::due('sync_live', $lv)) {
                 $log[] = 'Canlı: ' . self::live() . ' maç';
-                try { $log[] = LiveSignals::tick(); } catch (Throwable $e) { $log[] = 'Canlı sinyal: ' . $e->getMessage(); }
+                try { $log[] = LiveSignals::tick(); if ($t = Telegram::notify('live')) $log[] = "Telegram canlı: $t"; } catch (Throwable $e) { $log[] = 'Canlı sinyal: ' . $e->getMessage(); }
             }
         } catch (Throwable $e) {
             setting_set('last_error', date('d.m H:i') . ' · ' . $e->getMessage());
@@ -55,7 +55,10 @@ final class Sync
         }
         $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
         $log[] = 'Sonuçlanan favori: ' . Favorites::settle();
+        $log[] = 'Sonuçlanan sinyal: ' . SignalLog::settle();
+        try { if ($ex = Extras::tick()) $log[] = $ex; } catch (Throwable $e) { $log[] = 'Eksikler: ' . $e->getMessage(); }
         try { if ($sg = Signals::tick()) $log[] = $sg; } catch (Throwable $e) { $log[] = 'Sinyal: ' . $e->getMessage(); }
+        try { if ($t = Telegram::notify('pre')) $log[] = "Telegram: $t"; } catch (Throwable $e) { $log[] = 'Telegram: ' . $e->getMessage(); }
         return $log;
     }
 

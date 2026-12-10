@@ -5,7 +5,7 @@ $sgGroups = ['Maç sonucu' => 'Maç sonucu', 'Gol' => 'Gol', 'Toplam gol' => 'Go
   <div class="sig-h">
     <div class="sig-t"><span class="sig-k"><i></i>Sinyal · <?= h(rel_day($sd)) ?></span>
       <b id="sigT"><?= $sig === null ? 'Sinyaller hesaplanıyor' : 'Sinyaller' ?></b>
-      <small>Benzer oranlı geçmiş maçlarda tutma yüzdesi<?= $sig ? ' · ' . substr($sig['at'], 11, 5) . ' itibarıyla' : '' ?></small></div>
+      <small>Benzer maçlar + piyasa + takım modeli · <a href="<?= url('signal_stats') ?>">sinyal karnesi</a><?= $sig ? ' · ' . substr($sig['at'], 11, 5) . ' itibarıyla' : '' ?></small></div>
     <a class="sig-tg" href="<?= url('telegram') ?>"><?= icon('send') ?><span>Telegram'a bağla</span></a>
   </div>
   <?php if ($sigs): ?>
@@ -13,13 +13,17 @@ $sgGroups = ['Maç sonucu' => 'Maç sonucu', 'Gol' => 'Gol', 'Toplam gol' => 'Go
     <div class="sgf-r"><b>Olasılık</b><div class="sgf-c" data-k="p"><?php foreach ([70, 75, 80, 85, 90, 95] as $v): ?><button type="button" data-v="<?= $v / 100 ?>">%<?= $v ?>+</button><?php endforeach; ?></div></div>
     <div class="sgf-r"><b>En az oran</b><div class="sgf-c" data-k="o"><button type="button" data-v="0">Hepsi</button><?php foreach (['1.20', '1.35', '1.50', '1.75', '2.00'] as $v): ?><button type="button" data-v="<?= $v ?>"><?= str_replace('.', ',', $v) ?></button><?php endforeach; ?></div></div>
     <div class="sgf-r"><b>Pazar</b><div class="sgf-c" data-k="g"><button type="button" data-v="">Hepsi</button><?php foreach (array_unique(array_values($sgGroups)) as $v): ?><button type="button" data-v="<?= h($v) ?>"><?= h($v) ?></button><?php endforeach; ?></div></div>
+    <div class="sgf-r"><b>Göster</b><div class="sgf-c" data-k="v"><button type="button" data-v="">Hepsi</button><button type="button" data-v="1">Sadece değerli</button><button type="button" data-v="a">Uyumlu</button></div></div>
+    <div class="sgf-r"><b>Sırala</b><div class="sgf-c" data-k="s"><button type="button" data-v="lb">Güven</button><button type="button" data-v="p">Olasılık</button><button type="button" data-v="ev">Değer</button></div></div>
     <div class="sgf-r"><b>Örnek</b><div class="sgf-c" data-k="n"><?php foreach ([20, 30, 50, 100] as $v): ?><button type="button" data-v="<?= $v ?>"><?= $v ?>+ maç</button><?php endforeach; ?></div></div>
   </div>
   <div class="sig-l" id="sigL">
     <?php foreach ($sigs as $x): $grp = $sgGroups[$gOf[$x['m']] ?? ''] ?? ''; ?>
-    <a class="sig-r" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>" data-p="<?= $x['p'] ?>" data-o="<?= $x['odd'] ?: 0 ?>" data-g="<?= h($grp) ?>" data-n="<?= $x['n'] ?>" data-fid="<?= $x['fid'] ?>">
-      <span class="sig-p <?= $x['p'] >= .9 ? '' : 'lo' ?>"><b><?= pct($x['p']) ?></b><small><?= $x['hit'] ?>/<?= $x['n'] ?></small></span>
-      <span class="sig-m"><em><?= h($x['m']) ?></em><b><?= h($x['home']) ?> – <?= h($x['away']) ?></b><small><?= substr($x['kickoff'], 11, 5) ?> · <?= h(mb_strimwidth($x['league'], 0, 34, '…')) ?></small></span>
+    <?php $lbv = $x['lb'] ?? $x['p']; $ev = $x['ev'] ?? null; $ag = $x['agree'] ?? null; ?>
+    <a class="sig-r" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>" data-p="<?= $x['p'] ?>" data-lb="<?= $lbv ?>" data-ev="<?= $ev ?? -9 ?>" data-o="<?= $x['odd'] ?: 0 ?>" data-a="<?= (int)$ag ?>" data-g="<?= h($grp) ?>" data-n="<?= $x['n'] ?>" data-fid="<?= $x['fid'] ?>">
+      <span class="sig-p <?= $x['p'] >= .9 ? '' : 'lo' ?>"><b><?= pct($x['p']) ?></b><small>en az <?= pct($lbv) ?></small></span>
+      <span class="sig-m"><em><?= h($x['m']) ?></em><?php if ($ev !== null && $ev > 0.02): ?><span class="bd val">değer +<?= number_format($ev * 100, 0) ?>%</span><?php endif; ?><?php if ($ag === 1): ?><span class="bd ag">uyumlu</span><?php elseif ($ag === -1): ?><span class="bd bad">çelişkili</span><?php endif; ?>
+        <b><?= h($x['home']) ?> – <?= h($x['away']) ?></b><small><?= substr($x['kickoff'], 11, 5) ?> · <?= h(mb_strimwidth($x['league'], 0, 30, '…')) ?> · <?= $x['hit'] ?>/<?= $x['n'] ?> maç<?= !empty($x['inj']) ? ' · <span class="inj">' . h($x['inj']) . '</span>' : '' ?></small></span>
       <span class="sig-o"><?= $x['odd'] ? odd($x['odd']) : '<i>–</i>' ?></span>
       <?php if (Favorites::valid($x['m'])): ?><button type="button" class="fav <?= isset($favAll[$x['fid'] . '|' . $x['m']]) ? 'on' : '' ?>" data-fav="<?= h($x['m']) ?>" data-fid="<?= $x['fid'] ?>" data-pr="<?= $x['p'] ?>" data-n="<?= $x['n'] ?>" aria-label="Favorilere ekle"><?= icon('star') ?></button><?php else: ?><span></span><?php endif; ?>
     </a>

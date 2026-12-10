@@ -63,12 +63,19 @@ final class DB
                status VARCHAR(6) NOT NULL DEFAULT 'NS', minute $I NULL, gh $I NULL, ga $I NULL, hth $I NULL, hta $I NULL, red_h $I NOT NULL DEFAULT 0, red_a $I NOT NULL DEFAULT 0,
                o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL, oby $D NULL, obn $D NULL, updated_at DATETIME NULL)",
             "odds_history (id $pk, fixture_id $I NOT NULL, taken_at DATETIME NOT NULL, o1 $D NULL, ox $D NULL, o2 $D NULL, oov $D NULL, oun $D NULL)",
+            "tg_sent (id $pk, user_id $I NOT NULL, k VARCHAR(60) NOT NULL, sent_at DATETIME NOT NULL, UNIQUE (user_id, k))",
+            "signal_log (id $pk, kind VARCHAR(4) NOT NULL, fixture_id $I NOT NULL, market VARCHAR(24) NOT NULL, grp VARCHAR(20) NULL, p $D NULL, lb $D NULL, odd $D NULL, ev $D NULL, n $I NULL, comp TEXT NULL,
+               minute VARCHAR(8) NULL, score VARCHAR(8) NULL, league_code VARCHAR(8) NULL, kickoff DATETIME NULL, issued_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (kind, fixture_id, market))",
             "favorites (id $pk, user_id $I NOT NULL, fixture_id $I NOT NULL, market VARCHAR(20) NOT NULL, prob $D NULL, n $I NULL, odd $D NULL, created_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (user_id, fixture_id, market))",
             "predictions (id $pk, fixture_id $I NOT NULL, kind VARCHAR(8) NOT NULL, market VARCHAR(10) NOT NULL, prob $D NOT NULL, odd $D NULL, kickoff DATETIME NOT NULL, created_at DATETIME NOT NULL, result $I NULL, settled_at DATETIME NULL, UNIQUE (fixture_id, kind))",
         ];
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v9: Telegram bağlantısı
+        foreach (['tg_chat VARCHAR(32) NULL', 'tg_code VARCHAR(16) NULL', 'tg_prefs TEXT NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE users ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
+        // v9: canlı istatistik (baskı endeksi)
+        foreach (['lstats TEXT NULL', 'lstats_at DATETIME NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE fixtures ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v8: canlı oranlar ve maç öncesi gol beklentisi
         foreach (['lodds TEXT NULL', 'lodds_at DATETIME NULL', 'lam_h DOUBLE NULL', 'lam_a DOUBLE NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE fixtures ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v7: tüm pazarların oranları (JSON: seçenek etiketi => oran)
@@ -88,7 +95,7 @@ final class DB
             self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('cleanup_v3', '1')");
         }
         $idx = ['ix_m_odds ON matches (o1, o2)', 'ix_m_home ON matches (home_id, match_date)', 'ix_m_away ON matches (away_id, match_date)',
-                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_f_st ON fixtures (status, kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)', 'ix_fav_u ON favorites (user_id, result)'];
+                'ix_m_lg ON matches (league_code, match_date)', 'ix_f_kick ON fixtures (kickoff)', 'ix_f_st ON fixtures (status, kickoff)', 'ix_oh ON odds_history (fixture_id, taken_at)', 'ix_p_kick ON predictions (kickoff)', 'ix_fav_u ON favorites (user_id, result)', 'ix_sl_k ON signal_log (kind, result, kickoff)'];
         foreach ($idx as $i) {
             try { self::pdo()->exec(($sq ? 'CREATE INDEX IF NOT EXISTS ' : 'CREATE INDEX ') . $i); } catch (PDOException $e) { /* var */ }
         }

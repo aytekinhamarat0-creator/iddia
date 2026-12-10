@@ -4,10 +4,10 @@ $me = Auth::user();
 $cur = ['match' => 'matches', 'admin/index' => 'admin', 'admin/data' => 'admin', 'admin/teams' => 'admin', 'admin/settings' => 'admin', 'admin/members' => 'admin_members'][$view] ?? $view;
 $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE')");
 $main = ['home' => ['Sinyaller', 'today'], 'matches' => ['Maçlar', 'list'], 'sheet' => ['Tablo', 'grid'], 'favorites' => ['Favorilerim', 'star']];
-$more = ['today' => ['Tahminler', 'chart'], 'performance' => ['Başarı', 'chart'], 'odds' => ['Oran arama', 'search'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
+$more = ['signal_stats' => ['Sinyal karnesi', 'chart'], 'today' => ['Tahminler', 'chart'], 'performance' => ['Başarı', 'chart'], 'odds' => ['Oran arama', 'search'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
 $adm = Auth::admin() ? ['admin_members' => ['Üyeler', 'users'], 'admin' => ['Yönetim', 'cog']] : [];
 $favN = (int)DB::val('SELECT COUNT(*) FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]);
-$titles = ['home' => 'Sinyaller', 'matches' => 'Maçlar', 'favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
+$titles = ['signal_stats' => 'Sinyal karnesi', 'home' => 'Sinyaller', 'matches' => 'Maçlar', 'favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
 ?><!doctype html>
 <html lang="tr" data-theme="light">
 <head>
@@ -29,7 +29,7 @@ $titles = ['home' => 'Sinyaller', 'matches' => 'Maçlar', 'favorites' => 'Favori
     </div>
   </header>
   <main class="wrap">
-    <?php if (in_array($cur, ['home', 'sheet', 'favorites'], true)): ?><h1 class="pt"><?= h($title ?? $titles[$cur]) ?></h1><?php endif; ?>
+    <?php if (in_array($cur, ['home', 'sheet', 'favorites', 'signal_stats'], true)): ?><h1 class="pt"><?= h($title ?? $titles[$cur]) ?></h1><?php endif; ?>
     <?php foreach (flash() as [$t, $m]): ?><div class="msg <?= $t === 'err' ? 'err' : 'ok' ?>"><?= h($m) ?></div><?php endforeach; ?>
     <?= $content ?>
   </main>

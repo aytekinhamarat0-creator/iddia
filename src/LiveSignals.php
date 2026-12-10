@@ -12,6 +12,7 @@ final class LiveSignals
     public const STORE_P = 0.80;
     public const SHOW_P = 0.90;
     private const ODDS_EVERY = 120;
+    private const STATS_EVERY = 240;
     private const LIVE = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT'];
 
     private static function file(): string { return STORAGE . '/cache/live_sig.json'; }
@@ -34,6 +35,15 @@ final class LiveSignals
                 if (!$id) continue;
                 $lo = self::parseOdds($r['odds'] ?? []);
                 if ($lo) { DB::update('fixtures', ['lodds' => json_encode($lo, JSON_UNESCAPED_UNICODE), 'lodds_at' => date('Y-m-d H:i:s')], 'api_id=?', [$id]); $fetched++; }
+            }
+        }
+        if (Sync::allLeagues() && strtotime((string)setting('sync_lstats', '2000-01-01')) < time() - self::STATS_EVERY) {
+            setting_set('sync_lstats', date('Y-m-d H:i:s'));
+            // Oranı olan canlı maçların istatistiği: 20'şerli paket, en fazla 2 istek
+            $ids = array_column(DB::all("SELECT api_id FROM fixtures WHERE status IN ('1H','2H') AND o1 IS NOT NULL ORDER BY (league_code LIKE 'A%'), kickoff LIMIT 40"), 'api_id');
+            foreach (array_chunk($ids, 20) as $ch) {
+                $j = Api::get('/fixtures', ['ids' => implode('-', $ch)]);
+                foreach ($j['response'] ?? [] as $r) if ($st = self::parseStats($r)) DB::update('fixtures', ['lstats' => json_encode($st), 'lstats_at' => date('Y-m-d H:i:s')], 'api_id=?', [(int)$r['fixture']['id']]);
             }
         }
         $d = self::build();
@@ -59,6 +69,33 @@ final class LiveSignals
             }
         }
         return $out;
+    }
+
+    /** /fixtures?ids yanıtından ev/dep şut, isabet, korner, topla oynama */
+    public static function parseStats(array $r): array
+    {
+        $map = ['Total Shots' => 's', 'Shots on Goal' => 'sot', 'Corner Kicks' => 'c', 'Ball Possession' => 'pos', 'Shots insidebox' => 'box'];
+        $hid = $r['teams']['home']['id'] ?? null; $out = [];
+        foreach ($r['statistics'] ?? [] as $t) {
+            $side = ($t['team']['id'] ?? null) === $hid ? 'h' : 'a';
+            foreach ($t['statistics'] ?? [] as $st) if (isset($map[$st['type'] ?? ''])) $out[$side][$map[$st['type']]] = (int)rtrim((string)($st['value'] ?? 0), '%');
+        }
+        return isset($out['h'], $out['a']) ? $out : [];
+    }
+
+    /**
+     * Baskı endeksi: oynanan süreye göre isabetli şut ve şut hızı lig ortalamasıyla kıyaslanır.
+     * 1 = ortalama; 1,3 = belirgin baskı; 0,75 = pasif. Kalan gol beklentisini ölçekler.
+     */
+    public static function pressure(array $st, int $minute): array
+    {
+        $m = max(15, min(90, $minute)); $k = 90 / $m;
+        $f = function (array $t) use ($k) {
+            $sot = ($t['sot'] ?? 0) * $k; $sh = ($t['s'] ?? 0) * $k; $c = ($t['c'] ?? 0) * $k;
+            $x = 0.5 * $sot / 4.3 + 0.3 * $sh / 12.5 + 0.2 * $c / 5.0;   // maç başı tipik değerlere oran
+            return max(0.7, min(1.45, 0.55 + 0.45 * $x));                   // aşırı tepkiyi sınırla
+        };
+        return [$f($st['h'] ?? []), $f($st['a'] ?? [])];
     }
 
     /** Maç öncesi orandan (1-X-2 ve 2,5) ev/dep gol beklentisi */
@@ -119,6 +156,10 @@ final class LiveSignals
             $rh = (int)($f['red_h'] ?? 0); $ra = (int)($f['red_a'] ?? 0);
             $lh = $lam[0] * $rem * (0.72 ** $rh) * (1.12 ** $ra);
             $la = $lam[1] * $rem * (0.72 ** $ra) * (1.12 ** $rh);
+            $press = null;
+            if ($f['lstats'] && strtotime((string)$f['lstats_at']) > time() - 600 && (int)$f['minute'] >= 15 && ($st = json_decode($f['lstats'], true))) {
+                $press = self::pressure($st, (int)$f['minute']); $lh *= $press[0]; $la *= $press[1];
+            }
             // kalan gol dağılımı → nihai skor olasılıkları
             $P = [];
             for ($i = 0; $i <= 7; $i++) { $pi = GoalModel::pois($lh, $i); for ($j = 0; $j <= 7; $j++) $P[] = [$gh + $i, $ga + $j, $pi * GoalModel::pois($la, $j)]; }
@@ -144,15 +185,18 @@ final class LiveSignals
                 }
                 if ($p < self::STORE_P || $p > 0.995) continue; // kesinleşmiş gibi olanları gösterme
                 if (isset($lo[$lb]) && $lo[$lb] < 1.04) continue;   // piyasa da kesin görüyor: değeri yok
+                $odd = $lo[$lb] ?? null;
                 $list[] = ['fid' => (int)$f['api_id'], 'home' => $f['home_name'], 'away' => $f['away_name'], 'league' => league_name($f['league_code'], $f),
-                    'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $lo[$lb] ?? null, 'src' => $src, 'n' => $n,
-                    'red' => $rh + $ra];
+                    'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $odd, 'src' => $src, 'n' => $n,
+                    'red' => $rh + $ra, 'ev' => $odd ? round($p * $odd - 1, 4) : null, 'press' => $press ? [round($press[0], 2), round($press[1], 2)] : null,
+                    'kickoff' => $f['kickoff'], 'lg' => $f['league_code'], 'g' => preg_match('/(Üst|Alt|KG)/u', $lb) ? 'Gol' : 'Maç sonucu'];
             }
         }
         usort($list, fn($a, $b) => [$b['p'], $b['odd'] ?? 0] <=> [$a['p'], $a['odd'] ?? 0]);
         $d = ['at' => date('Y-m-d H:i:s'), 'n' => count($fx), 'list' => $list];
         @mkdir(STORAGE . '/cache', 0755, true);
         file_put_contents(self::file(), json_encode($d, JSON_UNESCAPED_UNICODE));
+        SignalLog::live($list);
         return $d;
     }
 }
