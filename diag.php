@@ -15,6 +15,9 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'fx_api' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND kickoff>=?', [date('Y-m-d')]),
     'fx_api_odds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'sync') { $t0 = microtime(true); $o['sync'] = Sync::tick(true); $o['sync_sec'] = round(microtime(true) - $t0, 1); $o['used_after'] = Api::used();
+    $o['db_after'] = ['fx_7gun' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]), 'fx_oranli' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
+        'canli' => (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')"), 'lig' => (int)DB::val('SELECT COUNT(DISTINCT league_code) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')])]; }
 if (($_POST['test'] ?? '') === '1' && $key !== '' && $key !== 'demo') {
     $call = function (string $path, array $p) use ($key) {
         $rapid = setting('api_mode', 'direct') === 'rapidapi';

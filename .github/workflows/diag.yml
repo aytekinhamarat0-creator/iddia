@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "API'ye deneme isteği at (3 istek harcar)"
+        description: "1 = API deneme isteği (6 istek), sync = hemen senkronize et, 0 = sadece durum"
         default: "1"
 jobs:
   diag:
@@ -13,4 +13,4 @@ jobs:
         env:
           URL: ${{ secrets.DEPLOY_URL }}
           KEY: ${{ secrets.DEPLOY_KEY }}
-        run: curl -sS -A "OranLab-Diag" -F "key=$KEY" -F "test=${{ inputs.test }}" "${URL%deploy.php}diag.php"
+        run: curl -sS --max-time 600 -A "OranLab-Diag" -F "key=$KEY" -F "test=${{ inputs.test }}" "${URL%deploy.php}diag.php"
