@@ -143,6 +143,7 @@ final class LiveSignals
                     $p = (1 - $w) * $p + $w * $pa; $src = 'model+arşiv'; $n = count($arch);
                 }
                 if ($p < self::STORE_P || $p > 0.995) continue; // kesinleşmiş gibi olanları gösterme
+                if (isset($lo[$lb]) && $lo[$lb] < 1.04) continue;   // piyasa da kesin görüyor: değeri yok
                 $list[] = ['fid' => (int)$f['api_id'], 'home' => $f['home_name'], 'away' => $f['away_name'], 'league' => league_name($f['league_code'], $f),
                     'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $lo[$lb] ?? null, 'src' => $src, 'n' => $n,
                     'red' => $rh + $ra];
