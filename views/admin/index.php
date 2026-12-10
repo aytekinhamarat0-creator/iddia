@@ -41,6 +41,24 @@ foreach ($st['cover'] as $r) $cover[$r['league_code']][$r['season']] = $r['n'];
   </div>
 </div>
 
+<?php
+$dk = STORAGE . '/deploy.key';
+if (!is_file($dk) || strlen(trim((string)@file_get_contents($dk))) < 32) @file_put_contents($dk, bin2hex(random_bytes(24)));
+$dkey = trim((string)@file_get_contents($dk));
+$dlog = is_file(STORAGE . '/deploy.log') ? array_slice(file(STORAGE . '/deploy.log', FILE_IGNORE_NEW_LINES), -3) : [];
+?>
+<div class="card">
+  <div class="ch"><h2>Otomatik yayın (GitHub)</h2></div>
+  <div class="cb">
+    <p class="sm mut" style="margin-top:0">GitHub → Settings → Secrets and variables → Actions bölümüne bu iki bilgiyi ekle. Sonra her güncelleme siteye kendiliğinden yüklenir.</p>
+    <p class="sm" style="margin:8px 0 4px"><b>DEPLOY_URL</b></p>
+    <code data-copy="<?= h($base) ?>/deploy.php"><?= h($base) ?>/deploy.php</code>
+    <p class="sm" style="margin:8px 0 4px"><b>DEPLOY_KEY</b> <span class="xs faint">(kimseyle paylaşma)</span></p>
+    <code data-copy="<?= h($dkey) ?>"><?= h($dkey) ?></code>
+    <p class="xs faint">Kopyalamak için üstüne dokun.<?= $dlog ? ' Son yayınlar: ' . h(implode(' | ', $dlog)) : ' Henüz otomatik yayın gelmedi.' ?></p>
+  </div>
+</div>
+
 <div class="card">
   <div class="ch"><h2>Arşiv kapsamı</h2></div>
   <div class="cb scroll"><table class="tbl"><thead><tr><th>Lig</th><?php foreach (season_list(5) as $se): ?><th class="r"><?= substr(season_label($se), 2) ?></th><?php endforeach; ?></tr></thead><tbody>
