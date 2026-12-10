@@ -6,8 +6,6 @@ $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT',
 $main = ['sheet' => ['Tablo', 'grid'], 'favorites' => ['Favorilerim', 'star'], 'matches' => ['Maçlar', 'list'], 'today' => ['Tahminler', 'today']];
 $more = ['performance' => ['Başarı', 'chart'], 'odds' => ['Oran arama', 'search'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
 $adm = Auth::admin() ? ['admin_members' => ['Üyeler', 'users'], 'admin' => ['Yönetim', 'cog']] : [];
-$tk = [];
-try { $tfx = OddsMove::bulletin(); $tk = OddsMove::movers($tfx, OddsMove::of($tfx)); } catch (Throwable $e) { $tk = []; }
 $favN = (int)DB::val('SELECT COUNT(*) FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]);
 $titles = ['favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
 ?><!doctype html>
@@ -30,9 +28,6 @@ $titles = ['favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'match
       <a class="ib av" href="<?= url('account') ?>" aria-label="Hesabım"><?= h(initials($me['username'] ?? '?')) ?></a>
     </div>
   </header>
-  <?php if ($tk): ?><div class="tick" aria-label="En çok hareket eden oranlar"><div class="tick-in">
-    <?php for ($r = 0; $r < 2; $r++): foreach ($tk as $t): ?><a href="<?= url('sheet', ['id' => $t['f']['api_id']]) ?>" class="<?= $t['d'] > 0 ? 'up' : 'dn' ?>"><?= h($t['f']['home_name']) ?>–<?= h($t['f']['away_name']) ?> <em><?= OddsMove::LABEL[$t['k']] ?></em> <b><?= odd($t['c']) ?></b> <i><?= $t['d'] > 0 ? '▲' : '▼' ?><?= number_format(abs($t['d']) * 100, 1, ',', '') ?>%</i></a><?php endforeach; endfor; ?>
-  </div></div><?php endif; ?>
   <main class="wrap">
     <?php if (in_array($cur, ['sheet', 'favorites'], true)): ?><h1 class="pt"><?= h($title ?? $titles[$cur]) ?></h1><?php endif; ?>
     <?php foreach (flash() as [$t, $m]): ?><div class="msg <?= $t === 'err' ? 'err' : 'ok' ?>"><?= h($m) ?></div><?php endforeach; ?>
