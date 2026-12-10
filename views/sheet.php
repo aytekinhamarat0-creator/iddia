@@ -47,12 +47,13 @@ $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' =>
     <p class="pn-empty">Şu an oranı açıklanmış maç yok. Oranlar API'den gelince burada canlı akar; oranı olmayan maçları aşağıdan seçip elle girebilirsin.</p>
   <?php else: ?>
   <div class="ob-w"><table class="ob" id="ob">
-    <thead><tr><th class="l">Maç</th><th>1</th><th>X</th><th>2</th><th>2,5Ü</th><th>2,5A</th></tr></thead>
+    <thead><tr class="ob-col"><th class="rn"></th><th class="l">A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+      <tr><th class="rn">1</th><th class="l">Maç</th><th>MS 1</th><th>MS X</th><th>MS 2</th><th>2,5 Ü</th><th>2,5 A</th></tr></thead>
     <tbody>
-    <?php $lastDay = ''; foreach ($bl as $x): $id = (int)$x['api_id']; $d = substr($x['kickoff'], 0, 10);
-      if ($d !== $lastDay): $lastDay = $d; ?><tr class="ob-d"><td colspan="6"><?= h(rel_day($d)) ?></td></tr><?php endif; ?>
+    <?php $lastDay = ''; $rn = 1; foreach ($bl as $x): $id = (int)$x['api_id']; $d = substr($x['kickoff'], 0, 10);
+      if ($d !== $lastDay): $lastDay = $d; ?><tr class="ob-d"><td class="rn"><?= ++$rn ?></td><td colspan="6"><?= h(rel_day($d)) ?></td></tr><?php endif; ?>
       <tr data-id="<?= $id ?>" class="<?= !$manual && $f && (int)$f['api_id'] === $id ? 'on' : '' ?>" onclick="location.href='<?= h($selUrl($id)) ?>'">
-        <td class="l"><span class="ob-tm"><?= substr($x['kickoff'], 11, 5) ?> <em><?= h($x['league_code']) ?></em></span><b><?= h($x['home_name']) ?></b><b><?= h($x['away_name']) ?></b></td>
+        <td class="rn"><?= ++$rn ?></td><td class="l"><span class="ob-tm"><?= substr($x['kickoff'], 11, 5) ?> <em><?= h($x['league_code']) ?></em></span><b><?= h($x['home_name']) ?></b><b><?= h($x['away_name']) ?></b></td>
         <?php foreach (OddsMove::KEYS as $k): $m = $mv[$id][$k] ?? null; ?>
           <td class="oc <?= $m ? OddsMove::dir($m) : '' ?>" data-k="<?= $k ?>" data-v="<?= $m ? $m['c'] : '' ?>" data-o="<?= $m ? $m['o'] : '' ?>"><b><?= $m ? odd($m['c']) : '–' ?></b><?= $m ? $chip($m) : '' ?></td>
         <?php endforeach; ?>

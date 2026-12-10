@@ -535,3 +535,142 @@ html[data-theme=dark] .sx-grp,html[data-theme=dark] .sx-filter{background:var(--
   .ob td.l b{max-width:100%}
   .ob-d td{width:auto}
 }
+
+/* =========================================================
+   EXCEL TEMASI — başlık çubuğu, şerit, formül çubuğu, ızgara,
+   Excel koşullu biçim renkleri (yükselen yeşil, düşen kırmızı), sayfa sekmeleri
+   ========================================================= */
+:root,html[data-theme=light]{
+  --bg:#f3f3f3;--sf:#ffffff;--sf2:#f7f7f7;--line:#d4d4d4;--line2:#c6c6c6;--grid:#e1e1e1;--txt:#1f1f1f;--mut:#5f5f5f;--faint:#8a8a8a;
+  --acc:#217346;--acc2:#185c37;--accs:#e7f2ec;--navy:#185c37;--hd:#f3f3f3;--hdt:#444;
+  --up:#006100;--ups:#c6efce;--dn:#9c0006;--dns:#ffc7ce;
+  --ok:#107c41;--oks:#dff1e6;--bad:#c42b1c;--bads:#fde7e9;
+  --g1:#c6efce;--g1t:#006100;--g2:#63be7b;--g2t:#00320d;
+  --r:3px;--sh:none;color-scheme:light
+}
+html[data-theme=dark]{
+  --bg:#1b1b1b;--sf:#262626;--sf2:#2e2e2e;--line:#3d3d3d;--line2:#4a4a4a;--grid:#353535;--txt:#efefef;--mut:#b4b4b4;--faint:#8c8c8c;
+  --acc:#4caf73;--acc2:#3d9a62;--accs:#20382a;--navy:#1d4d33;--hd:#2f2f2f;--hdt:#cfcfcf;
+  --up:#7be495;--ups:rgba(76,175,115,.28);--dn:#ff8f98;--dns:rgba(220,60,70,.3);
+  --g1:#24472f;--g1t:#9ff0b6;--g2:#2f7a48;--g2t:#ffffff;
+  --sh:none;color-scheme:dark
+}
+body{font-family:"Segoe UI",Calibri,Carlito,Roboto,system-ui,-apple-system,sans-serif;font-size:14.5px}
+
+/* başlık çubuğu */
+.top{background:#217346;border-bottom:0;color:#fff;height:48px;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-theme=dark] .top{background:#1d5b39}
+.top .brand{color:#fff;font-size:16px}
+.top .brand svg rect:first-child{fill:#fff}.top .brand svg rect:not(:first-child){fill:#217346}
+.top-ttl{display:block!important;font-size:13px;font-weight:600;color:rgba(255,255,255,.92);margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-ttl span{opacity:.6;font-weight:400}
+.top-clk{color:#fff}.top-clk .pn-live{color:#b9f6cf}.top-clk .pn-live i{background:#b9f6cf}
+.ib{width:34px;height:34px;border-radius:3px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.ib.av{background:#fff;border-color:#fff;color:#217346}
+@media (max-width:520px){.top-ttl{display:none!important}.top-clk .pn-live{display:none}}
+
+/* şerit sekmeleri */
+.ribbon{display:none;gap:0;background:#217346;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+html[data-theme=dark] .ribbon{background:#1d5b39}
+.ribbon::-webkit-scrollbar{display:none}
+.ribbon a{flex:none;padding:7px 14px 8px;font-size:13px;color:rgba(255,255,255,.88);border-radius:3px 3px 0 0;white-space:nowrap}
+.ribbon a:hover{background:rgba(255,255,255,.1)}
+.ribbon a.on{background:var(--bg);color:var(--acc);font-weight:700}
+
+/* formül çubuğu */
+.fxbar{display:flex;align-items:stretch;height:30px;background:var(--sf);border-bottom:1px solid var(--line);font-size:13px}
+.fx-nm{width:64px;flex:none;display:flex;align-items:center;justify-content:center;border-right:1px solid var(--line);font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.fxbar i{display:flex;align-items:center;padding:0 10px;font-style:italic;font-family:Cambria,Georgia,serif;color:var(--faint);border-right:1px solid var(--line)}
+.fx-v{flex:1;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tick{top:48px;height:28px;border-radius:0}
+.tick a{height:28px;font-size:12px;border-right:1px solid var(--grid)}
+
+/* masaüstü: kenar menü yok, Excel gibi tam genişlik */
+@media (min-width:1000px){
+  .app{grid-template-columns:1fr!important}
+  .side{display:none!important}
+  .top .brand{display:flex!important}
+  .ribbon{display:flex}
+  .wrap{max-width:1240px}
+}
+
+/* sayfa sekmeleri (mobil alt menü) */
+.tabbar{background:var(--hd);border-top:1px solid var(--line);padding:0 4px calc(4px + env(safe-area-inset-bottom));gap:0}
+.tabbar a{border-radius:0;border-right:1px solid var(--line);padding:6px 0 5px;color:var(--mut);font-size:11px}
+.tabbar a.on{background:var(--sf);color:var(--acc);font-weight:700;box-shadow:inset 0 -3px 0 var(--acc)}
+.tabbar a.on::before{display:none}
+.tabbar .i{width:19px;height:19px}
+
+/* köşeler: Excel gibi keskin */
+.card,.pn-card,.pn-k,.sx-grp,.sx-cell,.sx-filter,.sx-hero,.xlw,.kpi,.btn,.chip,.chips a,.seg,.seg a,.badge,.msg,.pk,.tg,.mr,.mh,.verdict,.sx-high button,.sx-af,.sx-c label,.sx-odds div,.sx-man,.sx-go,.sx-sel select,.sx-manf input,.sx-fl em,.sx-cnt,input,select,textarea,.sheet-in{border-radius:3px!important}
+.card,.pn-card,.pn-k,.sx-grp,.sx-filter{box-shadow:none}
+
+/* KPI = başlıklı hücreler */
+.pn-kpis{gap:0;border:1px solid var(--line);background:var(--sf);border-radius:3px;overflow:hidden}
+.pn-k{border:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);border-radius:0!important;padding:0}
+.pn-k::after{display:none}
+.pn-k span{background:var(--hd);color:var(--hdt);padding:4px 8px;border-bottom:1px solid var(--grid);font-size:10.5px}
+.pn-k b{padding:4px 8px 0;font-size:20px}
+.pn-k small{padding:0 8px 6px}
+.pn-k.up b{color:var(--up)}.pn-k.dn b{color:var(--dn)}
+
+/* panel kartı başlığı = sayfa başlığı */
+.pn-h{background:var(--hd);padding:7px 10px}
+.pn-h h2{font-size:12.5px;color:var(--hdt)}
+
+/* oran tahtası = çalışma sayfası */
+.ob th{background:var(--hd);color:var(--hdt);font-weight:600;font-size:11.5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 2px;letter-spacing:0}
+.ob .ob-col th{font-weight:400;color:var(--faint);font-size:11px;padding:2px}
+.ob thead tr:nth-child(2) th{top:21px}
+.ob th.rn,.ob td.rn{width:26px;min-width:26px;padding:0;text-align:center;background:var(--hd);color:var(--faint);font-size:11px;border-right:1px solid var(--line)}
+.ob td{border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:4px 2px}
+.ob td.l{padding-left:8px}
+.ob-d td{top:45px;background:var(--sf2);color:var(--acc);font-size:11px;padding:3px 8px}
+.ob-d td.rn{position:sticky}
+.ob tr.on td{background:var(--accs)}
+.ob tr.on td.l{box-shadow:inset 0 0 0 2px var(--acc)}
+.ob tr[data-id]:hover td{background:var(--sf2)}
+.oc.up,.oc.dn{background:var(--ms)!important}
+.oc.up b,.oc.up .ch{color:var(--up)}.oc.dn b,.oc.dn .ch{color:var(--dn)}
+.oc b{font-weight:700;font-size:13.5px}
+.pn-leg{background:var(--sf2)}
+.pn-leg .up{color:var(--up)}.pn-leg .dn{color:var(--dn)}
+.td-sel{outline:2px solid var(--acc);outline-offset:-2px}
+@media (max-width:520px){.ob th.l,.ob td.l{width:27%}.ob th.rn,.ob td.rn{width:22px;min-width:22px}}
+
+/* seçili maç bloğu */
+.sx-hero{background:var(--sf);color:var(--txt);border:1px solid var(--line);box-shadow:none;padding:12px}
+.sx-sel span{color:var(--mut);opacity:1}
+.sx-sel select{background-color:var(--sf);color:var(--txt);border:1px solid var(--line2);backdrop-filter:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23217346' stroke-width='2' fill='none'/%3E%3C/svg%3E")}
+.sx-man{background:var(--acc);color:#fff}
+.sx-manf label{opacity:1;color:var(--mut)}
+.sx-manf input{background:var(--sf);color:var(--txt);border:1px solid var(--line2)}
+.sx-go{background:var(--acc)}
+.sx-need{background:#fff4ce;border-color:#e8c766;color:#5c4400}
+html[data-theme=dark] .sx-need{background:#3d3416;border-color:#6b5a22;color:#f3dc92}
+.sx-meta{color:var(--mut);opacity:1}
+.sx-teams i{border-color:var(--line2);color:var(--mut);opacity:1}
+.sx-odds{gap:0;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.sx-odds div{background:var(--sf);border:0!important;border-right:1px solid var(--grid)!important;border-radius:0!important;box-shadow:none!important;padding:0 0 5px}
+.sx-odds span{background:var(--hd);color:var(--hdt);opacity:1;padding:3px 0;margin-bottom:3px;border-bottom:1px solid var(--grid)}
+.sx-odds b{color:var(--txt)}
+.sx-odds .up,.sx-odds .dn{background:var(--ms)}
+.sx-odds .up b,.sx-odds .up i{color:var(--up)!important}.sx-odds .dn b,.sx-odds .dn i{color:var(--dn)!important}
+.sx-odds i{opacity:1}
+
+/* özet hücreleri + gruplar */
+.sx-grp{padding:0}
+.sx-grp::before{height:0}
+.sx-grp h3{margin:0;padding:6px 10px;background:var(--hd);color:var(--hdt);border-bottom:1px solid var(--line);border-left:4px solid var(--gc);font-size:11.5px}
+.sx-cells{gap:0;grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.sx-cell{border:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);border-radius:0!important;background:var(--sf);padding:6px 2px}
+.sx-cell.on,.sx-high button.on{outline:2px solid var(--acc);outline-offset:-2px}
+.sx-head h2 span{background:none;-webkit-text-fill-color:var(--acc);color:var(--acc)}
+.sx-c label:has(input:checked){background:var(--acc);box-shadow:none}
+.sx-fi{color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc)}
+.xl-list .sc{background:var(--acc)}
+.hero,.mh{background:linear-gradient(160deg,#217346 0%,#185c37 100%)}
+html[data-theme=dark] .hero,html[data-theme=dark] .mh{background:linear-gradient(160deg,#1d5b39,#123a25)}
+.auth-body::before{background:linear-gradient(160deg,#217346 0%,#185c37 100%);border-radius:0}
