@@ -1,9 +1,10 @@
-# Her güncellemede siteyi hostinge FTP ile otomatik yükler.
-# GitHub → Settings → Secrets and variables → Actions bölümüne şunları ekle:
-#   FTP_SERVER   (ör. ftp.siteadin.com)
-#   FTP_USERNAME (cPanel FTP kullanıcısı)
-#   FTP_PASSWORD
-#   FTP_DIR      (ör. /public_html/ veya alt alan adının klasörü, sonu / ile bitmeli)
+# Her güncellemede siteyi hostinge otomatik yükler.
+# Yol 1 (önerilen, FTP gerekmez) — cPanel API anahtarı. GitHub → Settings → Secrets and variables → Actions:
+#   CPANEL_HOST  cPanel'e girdiğin adres, https:// ve :2083 olmadan (ör. sunucu123.hostingfirmasi.com)
+#   CPANEL_USER  cPanel kullanıcı adı
+#   CPANEL_TOKEN cPanel → Güvenlik → Manage API Tokens ile oluşturulan anahtar
+#   CPANEL_DIR   (isteğe bağlı) yüklenecek klasör, varsayılan public_html
+# Yol 2 — FTP: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_DIR (sonu / ile biter). CPANEL_TOKEN yoksa bu kullanılır.
 name: Siteyi yayınla
 on:
   push:
@@ -12,9 +13,45 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      HAS_CPANEL: ${{ secrets.CPANEL_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+
+      - name: Paketle
+        if: env.HAS_CPANEL == 'true'
+        run: |
+          zip -qr /tmp/oranlab-deploy.zip . -x '.git/*' '.github/*' 'config.php' 'storage/*.sqlite' 'storage/cache/*.json' 'storage/mock/*' 'KURULUM.md'
+          ls -la /tmp/oranlab-deploy.zip
+
+      - name: cPanel API ile yükle ve aç
+        if: env.HAS_CPANEL == 'true'
+        env:
+          H: ${{ secrets.CPANEL_HOST }}
+          U: ${{ secrets.CPANEL_USER }}
+          T: ${{ secrets.CPANEL_TOKEN }}
+          D: ${{ secrets.CPANEL_DIR }}
+        run: |
+          set -e
+          H="${H#https://}"; H="${H%%/*}"; H="${H%%:*}"; D="${D:-public_html}"; D="${D#/}"; D="${D%/}"
+          AUTH="Authorization: cpanel $U:$T"; B="https://$H:2083"
+          echo "1/3 Yükleniyor…"
+          R=$(curl -sS --fail-with-body -H "$AUTH" -F "dir=$D" -F "overwrite=1" -F "file-1=@/tmp/oranlab-deploy.zip" "$B/execute/Fileman/upload_files")
+          echo "$R" | jq -e '.status==1' >/dev/null || { echo "Yükleme hatası: $(echo "$R" | jq -c '.errors')"; exit 1; }
+          echo "2/3 Arşiv açılıyor…"
+          R=$(curl -sS --fail-with-body -H "$AUTH" -G "$B/json-api/cpanel" --data-urlencode "cpanel_jsonapi_user=$U" -d cpanel_jsonapi_apiversion=2 \
+                -d cpanel_jsonapi_module=Fileman -d cpanel_jsonapi_func=fileop -d op=extract \
+                --data-urlencode "sourcefiles=$D/oranlab-deploy.zip" --data-urlencode "destfiles=$D")
+          echo "$R" | jq -e '.cpanelresult.data[0].result==1' >/dev/null || { echo "Açma hatası: $(echo "$R" | jq -c '.cpanelresult')"; exit 1; }
+          echo "3/3 Geçici dosya siliniyor…"
+          curl -sS -H "$AUTH" -G "$B/json-api/cpanel" --data-urlencode "cpanel_jsonapi_user=$U" -d cpanel_jsonapi_apiversion=2 \
+                -d cpanel_jsonapi_module=Fileman -d cpanel_jsonapi_func=fileop -d op=unlink \
+                --data-urlencode "sourcefiles=$D/oranlab-deploy.zip" >/dev/null || true
+          echo "Yayınlandı ✓"
+
+      - name: FTP ile yükle
+        if: env.HAS_CPANEL != 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
