@@ -19,6 +19,15 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'liveodds') {
+    $j = Api::get('/odds/live', []);
+    $o['lo_results'] = $j['results'] ?? null; $o['lo_errors'] = $j['errors'] ?? null;
+    $r0 = $j['response'][0] ?? null;
+    if ($r0) {
+        $o['lo_keys'] = array_keys($r0); $o['lo_fixture'] = $r0['fixture'] ?? null; $o['lo_status'] = $r0['status'] ?? null;
+        $o['lo_bets'] = array_map(fn($b) => ($b['id'] ?? '') . ' | ' . ($b['name'] ?? '') . ' | ' . json_encode(array_slice($b['values'] ?? [], 0, 4)), array_slice($r0['odds'] ?? $r0['bookmakers'][0]['bets'] ?? [], 0, 40));
+    }
+}
 if (($_POST['test'] ?? '') === 'sync') { @set_time_limit(600); $t0 = microtime(true); $o['sync'] = Sync::tick(true); $o['sync_sec'] = round(microtime(true) - $t0, 1); $o['used_after'] = Api::used();
     $o['db_after'] = ['fx_7gun' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]), 'fx_oranli' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
         'canli' => (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')"), 'xodds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=?', [date('Y-m-d')]), 'xornek' => DB::val('SELECT xodds FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=? LIMIT 1', [date('Y-m-d')]), 'lig' => (int)DB::val('SELECT COUNT(DISTINCT league_code) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')])];
