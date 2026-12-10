@@ -14,6 +14,10 @@ $o['leagues'] = array_map(fn($l) => ($l['api_id'] ?? '-') . ($l['active'] ? '' :
 $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_odds' => (int)DB::val('SELECT COUNT(*) FROM matches WHERE o1 IS NOT NULL'),
     'fx_api' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND kickoff>=?', [date('Y-m-d')]),
     'fx_api_odds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
+    'oh_rows' => (int)DB::val('SELECT COUNT(*) FROM odds_history'),
+    'oh_multi' => (int)DB::val('SELECT COUNT(*) FROM (SELECT fixture_id FROM odds_history GROUP BY fixture_id HAVING COUNT(*) > 1) t'),
+    'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
+    'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
 if (($_POST['test'] ?? '') === 'sync') { $t0 = microtime(true); $o['sync'] = Sync::tick(true); $o['sync_sec'] = round(microtime(true) - $t0, 1); $o['used_after'] = Api::used();
     $o['db_after'] = ['fx_7gun' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]), 'fx_oranli' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
