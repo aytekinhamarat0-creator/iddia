@@ -1,0 +1,31 @@
+# Her güncellemede siteyi hostinge FTP ile otomatik yükler.
+# GitHub → Settings → Secrets and variables → Actions bölümüne şunları ekle:
+#   FTP_SERVER   (ör. ftp.siteadin.com)
+#   FTP_USERNAME (cPanel FTP kullanıcısı)
+#   FTP_PASSWORD
+#   FTP_DIR      (ör. /public_html/ veya alt alan adının klasörü, sonu / ile bitmeli)
+name: Siteyi yayınla
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_DIR }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            config.php
+            storage/*.sqlite
+            storage/cache/*.json
+            storage/mock/**
+            KURULUM.md

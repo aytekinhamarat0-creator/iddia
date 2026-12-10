@@ -1,0 +1,7 @@
+config.php
+storage/*
+!storage/.htaccess
+!storage/cache/
+storage/cache/*
+!storage/cache/.keep
+*.sqlite

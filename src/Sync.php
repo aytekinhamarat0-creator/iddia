@@ -1,0 +1,158 @@
+<?php
+declare(strict_types=1);
+
+/** API'den fikstür, oran ve canlı skor çeker; plana göre kendini sınırlar */
+final class Sync
+{
+    /** plan => [fikstür+oran aralığı (sn), canlı aralığı (sn)] */
+    private const PACE = ['free' => [8 * 3600, 900], 'pro' => [2 * 3600, 60], 'ultra' => [3600, 30], 'mega' => [1800, 30]];
+
+    /** Gerekiyorsa güncelle (cron veya sayfa açılışı tetikler) */
+    public static function tick(): array
+    {
+        $log = [];
+        if ($of = OpenFootball::tick()) $log[] = $of;
+        if (!Api::ready()) return array_merge($log, ['API anahtarı yok']);
+        [$fx, $lv] = self::PACE[Api::plan()];
+        try {
+            if (self::due('sync_fixtures', $fx)) {
+                foreach ([0, 1] as $d) {
+                    $day = date('Y-m-d', strtotime("+$d day"));
+                    $log[] = "$day: " . self::fixtures($day) . ' maç, ' . self::odds($day) . ' oran';
+                }
+            }
+            if (self::liveWindow() && self::due('sync_live', $lv)) $log[] = 'Canlı: ' . self::live() . ' maç';
+        } catch (Throwable $e) {
+            setting_set('last_error', date('d.m H:i') . ' · ' . $e->getMessage());
+            $log[] = 'Hata: ' . $e->getMessage();
+        }
+        OpenFootball::dedupe();
+        $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
+        return $log;
+    }
+
+    private static function due(string $key, int $every): bool
+    {
+        if (strtotime((string)setting($key, '2000-01-01')) > time() - $every) return false;
+        setting_set($key, date('Y-m-d H:i:s'));
+        return true;
+    }
+
+    /** Başlamış ya da 10 dk içinde başlayacak, bitmemiş maç var mı? */
+    public static function liveWindow(): bool
+    {
+        return (bool)DB::val("SELECT COUNT(*) FROM fixtures WHERE api_id>0 AND kickoff BETWEEN ? AND ? AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')",
+            [date('Y-m-d H:i:s', strtotime('-150 minutes')), date('Y-m-d H:i:s', strtotime('+10 minutes'))]);
+    }
+
+    private static function map(): array
+    {
+        $m = [];
+        foreach (leagues() as $c => $l) if ($l['api_id']) $m[(int)$l['api_id']] = $c;
+        return $m;
+    }
+
+    public static function fixtures(string $date): int
+    {
+        $j = Api::get('/fixtures', ['date' => $date, 'timezone' => 'Europe/Istanbul']);
+        $map = self::map(); $n = 0;
+        foreach ($j['response'] ?? [] as $f) {
+            $lg = $map[(int)($f['league']['id'] ?? 0)] ?? null;
+            if ($lg) { self::save($f, $lg); $n++; }
+        }
+        return $n;
+    }
+
+    public static function save(array $f, string $lg): void
+    {
+        $id = (int)$f['fixture']['id'];
+        $row = [
+            'league_code' => $lg, 'kickoff' => date('Y-m-d H:i:s', strtotime($f['fixture']['date'])),
+            'home_name' => $f['teams']['home']['name'], 'away_name' => $f['teams']['away']['name'],
+            'home_logo' => $f['teams']['home']['logo'] ?? null, 'away_logo' => $f['teams']['away']['logo'] ?? null,
+            'status' => $f['fixture']['status']['short'] ?? 'NS', 'minute' => $f['fixture']['status']['elapsed'] ?? null,
+            'gh' => $f['goals']['home'] ?? null, 'ga' => $f['goals']['away'] ?? null,
+            'hth' => $f['score']['halftime']['home'] ?? null, 'hta' => $f['score']['halftime']['away'] ?? null, 'updated_at' => date('Y-m-d H:i:s'),
+        ];
+        if (!empty($f['events'])) {
+            $rh = $ra = 0; $hid = $f['teams']['home']['id'] ?? null;
+            foreach ($f['events'] as $e) if (($e['type'] ?? '') === 'Card' && in_array($e['detail'] ?? '', ['Red Card', 'Second Yellow card'], true)) {
+                if (($e['team']['id'] ?? null) === $hid) $rh++; else $ra++;
+            }
+            $row['red_h'] = $rh; $row['red_a'] = $ra;
+        }
+        $ex = DB::one('SELECT home_id, away_id FROM fixtures WHERE api_id=?', [$id]);
+        if (!$ex || !$ex['home_id']) $row['home_id'] = TeamMatcher::resolve($row['home_name'], $lg);
+        if (!$ex || !$ex['away_id']) $row['away_id'] = TeamMatcher::resolve($row['away_name'], $lg);
+        if ($ex) DB::update('fixtures', $row, 'api_id=?', [$id]); else DB::insert('fixtures', $row + ['api_id' => $id]);
+        if (in_array($row['status'], ['FT', 'AET', 'PEN'], true)) self::archive($id);
+    }
+
+    /** Biten maçı arşive ekle ki model güncel kalsın */
+    private static function archive(int $id): void
+    {
+        $f = DB::one('SELECT * FROM fixtures WHERE api_id=?', [$id]);
+        if (!$f || !$f['home_id'] || !$f['away_id'] || $f['gh'] === null) return;
+        $d = substr($f['kickoff'], 0, 10);
+        $res = ['fthg' => $f['gh'], 'ftag' => $f['ga'], 'hthg' => $f['hth'], 'htag' => $f['hta']];
+        $mid = DB::val('SELECT id FROM matches WHERE league_code=? AND match_date=? AND home_id=? AND away_id=?', [$f['league_code'], $d, $f['home_id'], $f['away_id']]);
+        if ($mid) { DB::update('matches', $res, 'id=? AND fthg IS NULL', [$mid]); return; }
+        DB::insert('matches', $res + ['league_code' => $f['league_code'], 'season' => season_code(new DateTime($d)), 'match_date' => $d,
+            'home_id' => $f['home_id'], 'away_id' => $f['away_id'], 'o1' => $f['o1'], 'ox' => $f['ox'], 'o2' => $f['o2'], 'oov' => $f['oov'], 'oun' => $f['oun']]);
+        GoalModel::clear($f['league_code']);
+    }
+
+    public static function odds(string $date): int
+    {
+        $codes = array_column(DB::all('SELECT DISTINCT league_code FROM fixtures WHERE kickoff BETWEEN ? AND ?', [$date . ' 00:00:00', $date . ' 23:59:59']), 'league_code');
+        $lg = leagues(); $n = 0;
+        foreach ($codes as $c) {
+            if (empty($lg[$c]['api_id'])) continue;
+            $page = 1;
+            do {
+                $j = Api::get('/odds', ['league' => $lg[$c]['api_id'], 'season' => api_season(), 'date' => $date, 'bookmaker' => (int)setting('bookmaker', 8), 'page' => $page]);
+                foreach ($j['response'] ?? [] as $r) if (self::applyOdds($r)) $n++;
+                $total = (int)($j['paging']['total'] ?? 1);
+            } while (++$page <= min($total, 3));
+        }
+        return $n;
+    }
+
+    private static function applyOdds(array $r): bool
+    {
+        $id = (int)($r['fixture']['id'] ?? 0);
+        $bets = $r['bookmakers'][0]['bets'] ?? [];
+        $o = [];
+        $map = ['match winner' => ['Home' => 'o1', 'Draw' => 'ox', 'Away' => 'o2'], 'goals over/under' => ['Over 2.5' => 'oov', 'Under 2.5' => 'oun'], 'both teams score' => ['Yes' => 'oby', 'No' => 'obn']];
+        foreach ($bets as $b) {
+            $m = $map[strtolower($b['name'] ?? '')] ?? null;
+            if ($m) foreach ($b['values'] ?? [] as $v) if (isset($m[(string)$v['value']])) $o[$m[(string)$v['value']]] = (float)$v['odd'];
+        }
+        $old = DB::one('SELECT o1, ox, o2 FROM fixtures WHERE api_id=?', [$id]);
+        if (!$o || !$old) return false;
+        DB::update('fixtures', $o, 'api_id=?', [$id]);
+        if (isset($o['o1']) && (!$old['o1'] || abs($old['o1'] - $o['o1']) > .001 || abs((float)$old['o2'] - ($o['o2'] ?? 0)) > .001)) {
+            DB::insert('odds_history', ['fixture_id' => $id, 'taken_at' => date('Y-m-d H:i:s'), 'o1' => $o['o1'], 'ox' => $o['ox'] ?? null, 'o2' => $o['o2'] ?? null, 'oov' => $o['oov'] ?? null]);
+        }
+        return true;
+    }
+
+    public static function live(): int
+    {
+        $j = Api::get('/fixtures', ['live' => 'all', 'timezone' => 'Europe/Istanbul']);
+        $map = self::map(); $seen = [];
+        foreach ($j['response'] ?? [] as $f) {
+            $lg = $map[(int)($f['league']['id'] ?? 0)] ?? null;
+            if ($lg) { self::save($f, $lg); $seen[] = (int)$f['fixture']['id']; }
+        }
+        // Listeden düşen (bitmiş olabilecek) maçları kontrol et
+        $open = array_map('intval', array_column(DB::all("SELECT api_id FROM fixtures WHERE api_id>0 AND kickoff BETWEEN ? AND ? AND status NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
+            AND (status NOT IN ('NS','TBD') OR kickoff < ?)",
+            [date('Y-m-d H:i:s', strtotime('-6 hours')), date('Y-m-d H:i:s'), date('Y-m-d H:i:s', strtotime('-100 minutes'))]), 'api_id'));
+        foreach (array_chunk(array_values(array_diff($open, $seen)), 20) as $ids) {
+            $k = Api::get('/fixtures', ['ids' => implode('-', $ids), 'timezone' => 'Europe/Istanbul']);
+            foreach ($k['response'] ?? [] as $f) if ($lg = $map[(int)($f['league']['id'] ?? 0)] ?? null) self::save($f, $lg);
+        }
+        return count($seen);
+    }
+}
