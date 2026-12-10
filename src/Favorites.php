@@ -17,8 +17,10 @@ final class Favorites
         $f = DB::one('SELECT * FROM fixtures WHERE api_id=?', [$fid]);
         if (!$f) throw new RuntimeException('Maç bulunamadı');
         $col = self::ODD[$m] ?? null;
+        $xo = !empty($f['xodds']) ? (json_decode($f['xodds'], true) ?: []) : [];
+        $odd = $xo[$m] ?? ($col && !empty($f[$col]) ? $f[$col] : null);
         DB::insert('favorites', ['user_id' => $uid, 'fixture_id' => $fid, 'market' => $m, 'prob' => $p, 'n' => $n,
-            'odd' => $col && !empty($f[$col]) ? $f[$col] : null, 'created_at' => date('Y-m-d H:i:s')]);
+            'odd' => $odd, 'created_at' => date('Y-m-d H:i:s')]);
         return true;
     }
 

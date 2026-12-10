@@ -88,3 +88,24 @@ document.addEventListener('click',function(e){
     if(c){c.textContent=d.count;c.hidden=!d.count}else if(d.count){var a=document.querySelector('.tabbar a[href*="favorites"]');if(a){var s=document.createElement('span');s.className='cnt';s.id='favN';s.textContent=d.count;a.appendChild(s)}}
   }).catch(function(){b.classList.toggle('on')});
 },true);
+/* Sinyal filtreleri (telefonda hatırlanır) */
+(function(){
+  var box=document.getElementById('sig'),L=document.getElementById('sigL');if(!box||!L)return;
+  var def={p:'0.9',o:'0',g:'',n:'20'},st=def,open=false;
+  try{st=Object.assign({},def,JSON.parse(localStorage.getItem('sigf')||'{}'))}catch(e){}
+  var rows=[].slice.call(L.querySelectorAll('.sig-r')),T=document.getElementById('sigT'),N=document.getElementById('sigN'),A=document.getElementById('sigA');
+  function run(){
+    var p=+st.p,o=+st.o,n=+st.n,shown=0,fx={};
+    rows.forEach(function(r){
+      var ok=+r.dataset.p>=p-1e-9&&+r.dataset.n>=n&&(!o||+r.dataset.o>=o-1e-9)&&(!st.g||r.dataset.g===st.g);
+      r.classList.toggle('hid',!ok);if(ok){shown++;fx[r.dataset.fid]=1;r.classList.toggle('more',shown>8)}else r.classList.remove('more');
+    });
+    T.textContent=shown?shown+' sinyal · '+Object.keys(fx).length+' maç':'Uyan sinyal yok';
+    N.hidden=!!shown;A.hidden=shown<=8;A.textContent=open?'Daha az göster':'Tümünü göster ('+shown+')';box.classList.toggle('open',open);
+    document.querySelectorAll('#sgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){b.classList.toggle('on',b.dataset.v===String(st[c.dataset.k]))})});
+    try{localStorage.setItem('sigf',JSON.stringify(st))}catch(e){}
+  }
+  document.getElementById('sgf').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;st[b.parentNode.dataset.k]=b.dataset.v;run()});
+  A.addEventListener('click',function(){open=!open;run()});
+  run();
+})();

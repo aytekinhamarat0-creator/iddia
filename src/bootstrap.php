@@ -4,8 +4,8 @@ declare(strict_types=1);
 define('ROOT', dirname(__DIR__));
 define('SRC', ROOT . '/src');
 define('STORAGE', ROOT . '/storage');
-define('VERSION', '2.2.0');
-const SCHEMA_VERSION = 6;
+define('VERSION', '2.3.0');
+const SCHEMA_VERSION = 7;
 
 date_default_timezone_set('Europe/Istanbul');
 mb_internal_encoding('UTF-8');

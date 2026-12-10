@@ -102,7 +102,8 @@ final class Sheet
         if ($g) return $g;
         $g = [];
         foreach (self::defs() as $name => $cols) foreach ($cols as $lb => $fn) $g[$name][$lb] = fn(array $m) => $fn(...self::args($m));
-        return $g + self::statDefs();
+        $g += self::statDefs();
+        return $g;
     }
 
     /** Geçmiş maçların istatistik ortalamaları (yalnız verisi olanlar) */

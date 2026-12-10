@@ -179,6 +179,40 @@ final class Sync
         return $n;
     }
 
+    /** Bahis şirketinin diğer pazarlarını oran tablosundaki seçenek adlarına çevir */
+    public static function extraOdds(array $bets): array
+    {
+        $hf = ['Home' => '1', 'Draw' => 'X', 'Away' => '2'];
+        $out = [];
+        $line = fn(string $v) => preg_match('/^(Over|Under)\s+([\d.]+)$/i', trim($v), $m) ? [strtolower($m[1]) === 'over' ? 'Ü' : 'A', str_replace('.', ',', $m[2])] : null;
+        foreach ($bets as $b) {
+            $name = strtolower(trim((string)($b['name'] ?? '')));
+            foreach ($b['values'] ?? [] as $v) {
+                $val = trim((string)($v['value'] ?? '')); $odd = (float)($v['odd'] ?? 0);
+                if ($odd <= 1) continue;
+                $k = null;
+                switch ($name) {
+                    case 'match winner': $k = ['Home' => 'MS 1', 'Draw' => 'MS X', 'Away' => 'MS 2'][$val] ?? null; break;
+                    case 'double chance': $k = ['Home/Draw' => '1-X', 'Draw/Away' => 'X-2', 'Home/Away' => '1-2'][$val] ?? null; break;
+                    case 'both teams score': $k = ['Yes' => 'KG Var', 'No' => 'KG Yok'][$val] ?? null; break;
+                    case 'goals over/under':
+                        if (($l = $line($val)) && in_array($l[1], ['1,5', '2,5', '3,5'], true)) $k = $l[1] . ' ' . ($l[0] === 'Ü' ? 'Üst' : 'Alt'); break;
+                    case 'first half winner': $k = isset($hf[$val]) ? 'İY ' . $hf[$val] : null; break;
+                    case 'goals over/under first half':
+                        if (($l = $line($val)) && $l[0] === 'Ü' && in_array($l[1], ['0,5', '1,5'], true)) $k = 'İY ' . $l[1] . ' Üst'; break;
+                    case 'ht/ft double':
+                        $pp = explode('/', $val); if (count($pp) === 2 && isset($hf[$pp[0]], $hf[$pp[1]])) $k = $hf[$pp[0]] . '/' . $hf[$pp[1]]; break;
+                    case 'corners over under': case 'corners over/under':
+                        if ($l = $line($val)) $k = 'Korner ' . $l[1] . ' ' . $l[0]; break;
+                    case 'cards over/under': case 'cards over under':
+                        if ($l = $line($val)) $k = 'Kart ' . $l[1] . ' ' . $l[0]; break;
+                }
+                if ($k !== null) $out[$k] = $odd;
+            }
+        }
+        return $out;
+    }
+
     private static function applyOdds(array $r): bool
     {
         $id = (int)($r['fixture']['id'] ?? 0);
@@ -191,7 +225,8 @@ final class Sync
         }
         $old = DB::one('SELECT o1, ox, o2, oov, oun FROM fixtures WHERE api_id=?', [$id]);
         if (!$o || !$old) return false;
-        DB::update('fixtures', $o, 'api_id=?', [$id]);
+        $xo = self::extraOdds($bets);
+        DB::update('fixtures', $o + ($xo ? ['xodds' => json_encode($xo, JSON_UNESCAPED_UNICODE)] : []), 'api_id=?', [$id]);
         $chg = false;
         foreach (OddsMove::KEYS as $k) if (isset($o[$k]) && abs((float)$old[$k] - $o[$k]) > .001) $chg = true;
         if (isset($o['o1']) && $chg) {

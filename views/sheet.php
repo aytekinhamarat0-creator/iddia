@@ -37,27 +37,36 @@ $chip = function (?array $m): string {
 $selUrl = fn($id) => url('sheet', ['id' => $id] + array_diff_key($keep, ['id' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 $dayUrl = fn($d) => url('sheet', ['g' => $d] + array_diff_key($keep, ['id' => 1, 'g' => 1, 'o1' => 1, 'ox' => 1, 'o2' => 1, 'oov' => 1, 'oun' => 1]));
 ?>
-<?php $sd = $gd === 'live' ? $days[0] : $gd; $sigs = $sig['list'] ?? []; $sigM = count(array_unique(array_column($sigs, 'fid'))); ?>
-<section class="sig">
+<?php $sd = $gd === 'live' ? $days[0] : $gd; $sigs = array_slice($sig['list'] ?? [], 0, 600);
+$gOf = []; foreach (Sheet::groups() as $gn => $cols) foreach ($cols as $lb => $_) $gOf[$lb] = $gn;
+$sgGroups = ['Maç sonucu' => 'Maç sonucu', 'Gol' => 'Gol', 'Toplam gol' => 'Gol', 'İlk yarı' => 'İlk yarı', 'İY / MS' => 'İlk yarı', 'Korner' => 'Korner', 'Kart' => 'Kart', 'Şut' => 'Şut', 'Topla oynama' => 'Şut']; ?>
+<section class="sig" id="sig" data-day="<?= h($sd) ?>">
   <div class="sig-h">
     <div class="sig-t"><span class="sig-k"><i></i>Sinyal · <?= h(rel_day($sd)) ?></span>
-      <b><?= $sig === null ? 'Sinyaller hesaplanıyor' : ($sigs ? count($sigs) . ' güçlü sinyal · ' . $sigM . ' maç' : 'Bugün için %90+ sinyal yok') ?></b>
-      <small>Benzer oranlı geçmiş maçların en az %<?= (int)(Signals::MIN_P * 100) ?>'ında tutan seçenekler (en az <?= Signals::MIN_N ?> maç)<?= $sig ? ' · ' . substr($sig['at'], 11, 5) : '' ?></small></div>
+      <b id="sigT"><?= $sig === null ? 'Sinyaller hesaplanıyor' : 'Sinyaller' ?></b>
+      <small>Benzer oranlı geçmiş maçlarda tutma yüzdesi<?= $sig ? ' · ' . substr($sig['at'], 11, 5) . ' itibarıyla' : '' ?></small></div>
     <a class="sig-tg" href="<?= url('telegram') ?>"><?= icon('send') ?><span>Telegram'a bağla</span></a>
   </div>
   <?php if ($sigs): ?>
-  <div class="sig-l">
-    <?php foreach (array_slice($sigs, 0, 60) as $i => $x): ?>
-    <a class="sig-r <?= $i >= 8 ? 'more' : '' ?>" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>">
-      <span class="sig-p"><b><?= pct($x['p']) ?></b><small><?= $x['hit'] ?>/<?= $x['n'] ?></small></span>
+  <div class="sgf" id="sgf">
+    <div class="sgf-r"><b>Olasılık</b><div class="sgf-c" data-k="p"><?php foreach ([70, 75, 80, 85, 90, 95] as $v): ?><button type="button" data-v="<?= $v / 100 ?>">%<?= $v ?>+</button><?php endforeach; ?></div></div>
+    <div class="sgf-r"><b>En az oran</b><div class="sgf-c" data-k="o"><button type="button" data-v="0">Hepsi</button><?php foreach (['1.20', '1.35', '1.50', '1.75', '2.00'] as $v): ?><button type="button" data-v="<?= $v ?>"><?= str_replace('.', ',', $v) ?></button><?php endforeach; ?></div></div>
+    <div class="sgf-r"><b>Pazar</b><div class="sgf-c" data-k="g"><button type="button" data-v="">Hepsi</button><?php foreach (array_unique(array_values($sgGroups)) as $v): ?><button type="button" data-v="<?= h($v) ?>"><?= h($v) ?></button><?php endforeach; ?></div></div>
+    <div class="sgf-r"><b>Örnek</b><div class="sgf-c" data-k="n"><?php foreach ([20, 30, 50, 100] as $v): ?><button type="button" data-v="<?= $v ?>"><?= $v ?>+ maç</button><?php endforeach; ?></div></div>
+  </div>
+  <div class="sig-l" id="sigL">
+    <?php foreach ($sigs as $x): $grp = $sgGroups[$gOf[$x['m']] ?? ''] ?? ''; ?>
+    <a class="sig-r" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>" data-p="<?= $x['p'] ?>" data-o="<?= $x['odd'] ?: 0 ?>" data-g="<?= h($grp) ?>" data-n="<?= $x['n'] ?>" data-fid="<?= $x['fid'] ?>">
+      <span class="sig-p <?= $x['p'] >= .9 ? '' : 'lo' ?>"><b><?= pct($x['p']) ?></b><small><?= $x['hit'] ?>/<?= $x['n'] ?></small></span>
       <span class="sig-m"><em><?= h($x['m']) ?></em><b><?= h($x['home']) ?> – <?= h($x['away']) ?></b><small><?= substr($x['kickoff'], 11, 5) ?> · <?= h(mb_strimwidth($x['league'], 0, 34, '…')) ?></small></span>
-      <span class="sig-o"><?= $x['odd'] ? odd($x['odd']) : '' ?></span>
-      <?php if (Favorites::valid($x['m'])): ?><button type="button" class="fav <?= isset($favAll[$x['fid'] . '|' . $x['m']]) ? 'on' : '' ?>" data-fav="<?= h($x['m']) ?>" data-fid="<?= $x['fid'] ?>" data-pr="<?= $x['p'] ?>" data-n="<?= $x['n'] ?>" aria-label="Favorilere ekle"><?= icon('star') ?></button><?php endif; ?>
+      <span class="sig-o"><?= $x['odd'] ? odd($x['odd']) : '<i>–</i>' ?></span>
+      <?php if (Favorites::valid($x['m'])): ?><button type="button" class="fav <?= isset($favAll[$x['fid'] . '|' . $x['m']]) ? 'on' : '' ?>" data-fav="<?= h($x['m']) ?>" data-fid="<?= $x['fid'] ?>" data-pr="<?= $x['p'] ?>" data-n="<?= $x['n'] ?>" aria-label="Favorilere ekle"><?= icon('star') ?></button><?php else: ?><span></span><?php endif; ?>
     </a>
     <?php endforeach; ?>
   </div>
-  <?php if (count($sigs) > 8): ?><button type="button" class="sig-all" onclick="this.closest('.sig').classList.toggle('open');this.textContent=this.closest('.sig').classList.contains('open')?'Daha az göster':'Tümünü göster (<?= min(60, count($sigs)) ?>)'">Tümünü göster (<?= min(60, count($sigs)) ?>)</button><?php endif; ?>
-  <?php endif; ?>
+  <p class="sig-none" id="sigN" hidden>Bu filtrelere uyan sinyal yok. Olasılığı düşür ya da oran sınırını kaldır.</p>
+  <button type="button" class="sig-all" id="sigA" hidden></button>
+  <?php elseif ($sig !== null): ?><p class="sig-none">Bu gün için %<?= (int)(Signals::STORE_P * 100) ?>+ sinyal yok.</p><?php endif; ?>
 </section>
 
 <nav class="dsel">

@@ -8,13 +8,15 @@ declare(strict_types=1);
  */
 final class Signals
 {
-    public const MIN_P = 0.90;
+    /** Önbelleğe yazılan alt sınır; ekranda kullanıcı filtresi daha yükseğini seçer */
+    public const STORE_P = 0.70;
+    public const MIN_P = 0.90;   // varsayılan görünüm
     public const MIN_N = 20;
     private const NEAR_TTL = 1800;   // bugün ve yarın: 30 dk
     private const FAR_TTL = 6 * 3600; // sonraki günler: 6 saat
     private const BUDGET = 20;       // bir turda en fazla saniye
 
-    private static function file(string $day): string { return STORAGE . '/cache/sig_' . $day . '.json'; }
+    private static function file(string $day): string { return STORAGE . '/cache/sig2_' . $day . '.json'; }
 
     /** Bir günün sinyalleri (önbellekten) */
     public static function day(string $day): ?array
@@ -36,7 +38,7 @@ final class Signals
         if (count($rows) < self::MIN_N) return [];
         $out = [];
         foreach (Sheet::summary($rows) as $g => $cols) foreach ($cols as $lb => $c)
-            if ($c['p'] !== null && $c['n'] >= self::MIN_N && $c['p'] >= self::MIN_P) $out[] = ['g' => $g, 'm' => $lb, 'p' => round($c['p'], 4), 'hit' => $c['hit'], 'n' => $c['n']];
+            if ($c['p'] !== null && $c['n'] >= self::MIN_N && $c['p'] >= self::STORE_P) $out[] = ['g' => $g, 'm' => $lb, 'p' => round($c['p'], 4), 'hit' => $c['hit'], 'n' => $c['n']];
         return $out;
     }
 
@@ -45,10 +47,14 @@ final class Signals
         $fx = DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? AND o1 IS NOT NULL AND status IN ('NS','TBD') ORDER BY kickoff",
             [max($day . ' 00:00:00', date('Y-m-d H:i:s')), $day . ' 23:59:59']);
         $list = [];
-        foreach ($fx as $f) foreach (self::forFixture($f) as $s) {
-            $col = Favorites::ODD[$s['m']] ?? null;
-            $list[] = $s + ['fid' => (int)$f['api_id'], 'kickoff' => $f['kickoff'], 'home' => $f['home_name'], 'away' => $f['away_name'],
-                'league' => league_name($f['league_code'], $f), 'odd' => $col && !empty($f[$col]) ? (float)$f[$col] : null];
+        foreach ($fx as $f) {
+            $xo = $f['xodds'] ? (json_decode($f['xodds'], true) ?: []) : [];
+            foreach (self::forFixture($f) as $s) {
+                $col = Favorites::ODD[$s['m']] ?? null;
+                $odd = $xo[$s['m']] ?? ($col && !empty($f[$col]) ? (float)$f[$col] : null);
+                $list[] = $s + ['fid' => (int)$f['api_id'], 'kickoff' => $f['kickoff'], 'home' => $f['home_name'], 'away' => $f['away_name'],
+                    'league' => league_name($f['league_code'], $f), 'odd' => $odd ? (float)$odd : null];
+            }
         }
         usort($list, fn($a, $b) => [$b['p'], $b['n']] <=> [$a['p'], $a['n']]);
         $d = ['at' => date('Y-m-d H:i:s'), 'fixtures' => count($fx), 'list' => $list];
@@ -71,7 +77,7 @@ final class Signals
             $done[] = substr($day, 5) . ':' . count($d['list']);
         }
         // eski günlerin dosyalarını sil
-        foreach (glob(STORAGE . '/cache/sig_*.json') ?: [] as $f) if (substr(basename($f), 4, 10) < date('Y-m-d')) @unlink($f);
+        foreach (glob(STORAGE . '/cache/sig*_*.json') ?: [] as $f) if (substr(basename($f), -15, 10) < date('Y-m-d') || str_starts_with(basename($f), 'sig_')) @unlink($f);
         return $done ? 'Sinyal: ' . implode(' ', $done) : null;
     }
 }
