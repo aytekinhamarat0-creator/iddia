@@ -35,5 +35,8 @@ if (($_POST['test'] ?? '') === '1' && $key !== '' && $key !== 'demo') {
     $od = $call('/odds', ['league' => 39, 'season' => api_season(), 'date' => $d, 'bookmaker' => (int)setting('bookmaker', 8)]);
     $od['sample'] = array_map(fn($r) => ($r['fixture']['id'] ?? '') . ' bets:' . count($r['bookmakers'][0]['bets'] ?? []), (array)($od['sample'] ?? []));
     $o['t_odds_E0_' . $d] = $od;
+    $short = function (array $r) { $r['sample'] = is_array($r['sample'] ?? null) ? count($r['sample']) . ' örnek' : $r['sample']; return $r; };
+    foreach ([1, 6] as $k) { $dd = date('Y-m-d', strtotime("+$k day")); $o['t_fixtures_all_' . $dd] = $short($call('/fixtures', ['date' => $dd, 'timezone' => 'Europe/Istanbul'])); }
+    $o['t_live'] = $short($call('/fixtures', ['live' => 'all']));
 }
 echo json_encode(['ok' => true] + $o, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
