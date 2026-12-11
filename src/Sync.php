@@ -128,7 +128,9 @@ final class Sync
             }
             $row['red_h'] = $rh; $row['red_a'] = $ra;
         }
-        $ex = DB::one('SELECT home_id, away_id FROM fixtures WHERE api_id=?', [$id]);
+        $ex = DB::one('SELECT home_id, away_id, gh, ga FROM fixtures WHERE api_id=?', [$id]);
+        // Gol oldu: eldeki canlı oranlar eski skora ait, yenisi gelene kadar kullanılmaz
+        if ($ex && $row['gh'] !== null && ((int)$ex['gh'] !== (int)$row['gh'] || (int)$ex['ga'] !== (int)$row['ga'])) { $row['lodds'] = null; $row['lodds_at'] = null; }
         if ($known && (!$ex || !$ex['home_id'])) $row['home_id'] = TeamMatcher::resolve($row['home_name'], $lg);
         if ($known && (!$ex || !$ex['away_id'])) $row['away_id'] = TeamMatcher::resolve($row['away_name'], $lg);
         if ($ex) DB::update('fixtures', $row, 'api_id=?', [$id]); else DB::insert('fixtures', $row + ['api_id' => $id]);

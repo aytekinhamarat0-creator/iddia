@@ -12,7 +12,8 @@ final class LiveSignals
     public const STORE_P = 0.70;
     public const SHOW_P = 0.75;
     public const MIN_ODD = 1.40; // canlı sinyal yalnız güncel oranı en az 1,40 olan seçeneklerde
-    private const ODDS_EVERY = 120;
+    private const ODDS_EVERY = 60;
+    public const ODDS_FRESH = 180; // canlı oran en fazla 3 dk eski olabilir
     private const STATS_EVERY = 240;
     private const LIVE = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT'];
 
@@ -34,9 +35,23 @@ final class LiveSignals
             foreach ($j['response'] ?? [] as $r) {
                 $id = (int)($r['fixture']['id'] ?? 0);
                 if (!$id) continue;
+                $fx = DB::one('SELECT gh, ga, status FROM fixtures WHERE api_id=?', [$id]);
+                if (!$fx) continue; // sistemde olmayan (izinsiz lig) maç
+                $st = $r['status'] ?? [];
+                // Bahis şirketi pazarı durdurduysa (gol, penaltı, VAR) oranlar donuktur: kullanma
+                if (!empty($st['stopped']) || !empty($st['blocked']) || !empty($st['finished'])) { DB::update('fixtures', ['lodds' => null, 'lodds_at' => null], 'api_id=?', [$id]); continue; }
+                // Oran akışındaki skor + dakika en taze bilgidir: maç kaydını da güncelle
+                $og = $r['teams']['home']['goals'] ?? null; $oa = $r['teams']['away']['goals'] ?? null;
+                $upd = [];
+                if ($og !== null && $oa !== null) $upd += ['gh' => (int)$og, 'ga' => (int)$oa];
+                if (!empty($r['fixture']['status']['elapsed'])) $upd['minute'] = (int)$r['fixture']['status']['elapsed'];
                 AllOdds::save($id, $r['odds'] ?? [], true);
                 $lo = self::parseOdds($r['odds'] ?? []);
-                if ($lo) { DB::update('fixtures', ['lodds' => json_encode($lo, JSON_UNESCAPED_UNICODE), 'lodds_at' => date('Y-m-d H:i:s')], 'api_id=?', [$id]); $fetched++; }
+                // Oranın güncellendiği an (API zamanı) — eskiyse kullanılmaz
+                $at = !empty($r['update']) ? date('Y-m-d H:i:s', strtotime($r['update'])) : date('Y-m-d H:i:s');
+                $upd += $lo ? ['lodds' => json_encode($lo, JSON_UNESCAPED_UNICODE), 'lodds_at' => $at] : ['lodds' => null, 'lodds_at' => null];
+                if ($upd) DB::update('fixtures', $upd + ['updated_at' => date('Y-m-d H:i:s')], 'api_id=?', [$id]);
+                if ($lo) $fetched++;
             }
         }
         if (Sync::allLeagues() && strtotime((string)setting('sync_lstats', '2000-01-01')) < time() - self::STATS_EVERY) {
@@ -64,7 +79,7 @@ final class LiveSignals
                 if ($odd <= 1) continue;
                 $k = null;
                 if ($n === 'fulltime result') $k = ['Home' => 'MS 1', 'Draw' => 'MS X', 'Away' => 'MS 2'][$val] ?? null;
-                elseif ($n === 'double chance') $k = ['Home/Draw' => '1-X', 'Draw/Away' => 'X-2', 'Home/Away' => '1-2', '1X' => '1-X', 'X2' => 'X-2', '12' => '1-2'][$val] ?? null;
+                elseif ($n === 'double chance') $k = ['Home/Draw' => '1-X', 'Draw/Away' => 'X-2', 'Home/Away' => '1-2', '1X' => '1-X', 'X2' => 'X-2', '12' => '1-2', 'Home or Draw' => '1-X', 'Away or Draw' => 'X-2', 'Draw or Away' => 'X-2', 'Home or Away' => '1-2'][$val] ?? null;
                 elseif ($n === 'both teams to score') $k = ['Yes' => 'KG Var', 'No' => 'KG Yok'][$val] ?? null;
                 elseif ($n === 'match goals' && $h !== null && fmod((float)$h, 1.0) == 0.5) $k = $ln($h) . ' ' . ($val === 'Over' ? 'Üst' : 'Alt');
                 if ($k !== null) $out[$k] = $odd;
@@ -190,7 +205,7 @@ final class LiveSignals
             for ($k = 0; $k <= 2; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Alt"] = fn($h, $a) => $h + $a < $L; }
             $arch = self::archive($f);
             // Canlı oran yalnız taze ise (son 5 dk) kullanılır; bahis şirketi pazarı kapattıysa eski oran gösterilmez
-            $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 420 ? (json_decode($f['lodds'], true) ?: []) : [];
+            $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - self::ODDS_FRESH ? (json_decode($f['lodds'], true) ?: []) : [];
             foreach ($mk as $lb => $c) {
                 // 1) Model: kalan süre + skor + kırmızı kart + baskı → Poisson
                 $pm = $pr($c); $p = $pm; $src = ['model']; $n = null; $pa = null; $pk = null;
