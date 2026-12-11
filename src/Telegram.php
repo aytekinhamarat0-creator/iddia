@@ -59,11 +59,11 @@ final class Telegram
         'pre_head'  => "📊 <b>Maç öncesi sinyal</b>",
         'live_head' => "🔴 <b>Canlı sinyal</b>",
         'pre_line'  => "⚽ <b>{saat}</b> {ev} – {dep}\n   ➜ <b>{secenek}</b> · %{olasilik} (en az %{en_az}){oran}{deger}",
-        'live_line' => "🔴 <b>{dakika}</b> {ev} <b>{skor}</b> {dep}\n   ➜ <b>{secenek}</b> · %{olasilik}{oran}",
+        'live_line' => "🔴 <b>{dakika}</b> {ev} <b>{skor}</b> {dep}\n   ➜ <b>{secenek}</b> · %{olasilik} (model %{model}){oran}",
         'footer'    => "<a href=\"{link}\">OranLab'da aç</a>",
         'help'      => "📘 <b>Komutlar</b>\n/sinyal – önümüzdeki 3 saatin en güçlü sinyalleri\n/canli – şu anki canlı sinyaller\n/kupon – yaklaşan kupon\n/durum – bağlantı ve filtrelerin\n/dur – bildirimleri kapat",
     ];
-    public const VARS = ['{saat}' => 'başlama saati', '{ev}' => 'ev sahibi', '{dep}' => 'deplasman', '{lig}' => 'lig', '{secenek}' => 'tahmin', '{olasilik}' => 'olasılık',
+    public const VARS = ['{saat}' => 'başlama saati', '{ev}' => 'ev sahibi', '{dep}' => 'deplasman', '{lig}' => 'lig', '{secenek}' => 'tahmin', '{olasilik}' => 'olasılık', '{model}' => 'model olasılığı (canlı)',
         '{en_az}' => 'en az %', '{oran}' => '" · oran 1,45" (yoksa boş)', '{deger}' => '" · 💎 değer" (yoksa boş)', '{dakika}' => 'canlı dakika', '{skor}' => 'canlı skor', '{link}' => 'site adresi', '{kullanici}' => 'üye adı'];
 
     public static function tpl(string $k): string { $v = (string)setting('tg_t_' . $k, ''); return $v !== '' ? $v : self::TPL[$k]; }
@@ -73,7 +73,7 @@ final class Telegram
     {
         $e = fn($v) => htmlspecialchars((string)$v, ENT_NOQUOTES);
         $rep = ['{saat}' => isset($x['kickoff']) ? substr($x['kickoff'], 11, 5) : '', '{ev}' => $e($x['home'] ?? ''), '{dep}' => $e($x['away'] ?? ''), '{lig}' => $e($x['league'] ?? ''),
-            '{secenek}' => $e($x['m'] ?? ''), '{olasilik}' => isset($x['p']) ? (string)round($x['p'] * 100) : '', '{en_az}' => (string)round(($x['lb'] ?? $x['p'] ?? 0) * 100),
+            '{secenek}' => $e($x['m'] ?? ''), '{olasilik}' => isset($x['p']) ? (string)round($x['p'] * 100) : '', '{model}' => isset($x['pm']) ? (string)round($x['pm'] * 100) : '', '{en_az}' => (string)round(($x['lb'] ?? $x['p'] ?? 0) * 100),
             '{oran}' => !empty($x['odd']) ? ' · oran ' . number_format((float)$x['odd'], 2, ',', '') : '', '{deger}' => ($x['ev'] ?? 0) > 0.02 ? ' · 💎 değer' : '',
             '{dakika}' => $e($x['min'] ?? ''), '{skor}' => isset($x['gh']) ? $x['gh'] . '-' . $x['ga'] : '', '{link}' => $e((string)setting('site_url', '')), '{kullanici}' => $e($x['user'] ?? '')];
         return strtr($t, $rep);
@@ -96,6 +96,8 @@ final class Telegram
         $out = [];
         foreach ($list as $x) {
             if ($x['p'] < (float)$p[$kind . '_p'] || ((float)$p[$kind . '_o'] > 1 && ($x['odd'] ?? 0) < (float)$p[$kind . '_o'])) continue;
+            // Canlı: modelin kendi olasılığı da eşiği geçmeli; yalnız arşivin yükselttiği sinyal gönderilmez
+            if ($kind === 'live' && (!isset($x['pm']) || (float)$x['pm'] < (float)$p['live_p'])) continue;
             if ($kind === 'pre') {
                 if ($x['kickoff'] > date('Y-m-d H:i:s', strtotime('+' . (int)$p['pre_h'] . ' hours')) || $x['kickoff'] <= date('Y-m-d H:i:s')) continue;
                 if (!empty($p['pre_val']) && ($x['ev'] ?? -1) <= 0.02) continue;
