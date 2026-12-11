@@ -3,11 +3,11 @@ $site = setting('site_name', 'OranLab');
 $me = Auth::user();
 $cur = [ 'admin/index' => 'admin', 'admin/data' => 'admin', 'admin/teams' => 'admin', 'admin/settings' => 'admin', 'admin/members' => 'admin_members'][$view] ?? $view;
 $liveN = (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE')");
-$main = ['home' => ['Sinyaller', 'today'], 'odds' => ['Oran arama', 'search'], 'favorites' => ['Favorilerim', 'star'], 'signal_stats' => ['Karne', 'chart']];
-$more = ['telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
+$main = ['home' => ['Sinyaller', 'today'], 'best' => ['En güvenilir', 'shield'], 'odds' => ['Oran arama', 'search'], 'favorites' => ['Favorilerim', 'star']];
+$more = ['signal_stats' => ['Karne', 'chart'], 'telegram' => ['Telegram botu', 'send'], 'account' => ['Hesabım', 'user']];
 $adm = Auth::admin() ? ['admin_members' => ['Üyeler', 'users'], 'admin' => ['Yönetim', 'cog']] : [];
 $favN = (int)DB::val('SELECT COUNT(*) FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]);
-$titles = ['signal_stats' => 'Sinyal karnesi', 'home' => 'Sinyaller', 'matches' => 'Maçlar', 'favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
+$titles = ['best' => 'Günün en güvenilirleri', 'signal_stats' => 'Sinyal karnesi', 'home' => 'Sinyaller', 'matches' => 'Maçlar', 'favorites' => 'Favorilerim', 'today' => 'Günün tahminleri', 'matches' => 'Maçlar', 'performance' => 'Başarı', 'sheet' => 'Oran tablosu', 'odds' => 'Oran arama', 'account' => 'Hesabım', 'admin' => 'Yönetim', 'admin_members' => 'Üyeler', 'message' => ''];
 ?><!doctype html>
 <html lang="tr" data-theme="light">
 <head>

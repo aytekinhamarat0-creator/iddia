@@ -10,7 +10,7 @@ if (!in_array($p, ['login', 'register', 'logout'], true)) {
     Auth::requireUser();
     Auth::touch();
     // Cron kurulmamış olsa da veri güncel kalsın (en fazla dakikada bir kontrol)
-    if (in_array($p, ['home', 'live_sig', 'favorites', 'signal_stats', 'odds', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
+    if (in_array($p, ['home', 'best', 'live_sig', 'favorites', 'signal_stats', 'odds', 'live_feed'], true) && strtotime((string)setting('tick_at', '2000-01-01')) < time() - 60) {
         setting_set('tick_at', date('Y-m-d H:i:s'));
         // Güncellemeyi sayfa kullanıcıya gönderildikten SONRA yap; kimse beklemesin
         register_shutdown_function(function () {
@@ -116,6 +116,17 @@ case 'home':
     $live = LiveSignals::get();
     $live['list'] = Signals::withCurrentOdds($live['list'] ?? [], true);
     view('home', compact('days', 'gd', 'sig', 'sigN', 'favAll', 'live'));
+    break;
+
+case 'best':
+    // Günün en güvenilirleri: tüm sinyal kaynaklarını harmanla, maç başına en sağlam 3 seçenek
+    $days = [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))];
+    $bd = in_array($_GET['d'] ?? '', $days, true) ? $_GET['d'] : $days[0];
+    $mo = in_array($_GET['o'] ?? '', ['1.30', '1.40', '1.50', '1.70'], true) ? (float)$_GET['o'] : 1.40;
+    $sd = Signals::day($bd);
+    $best = $sd === null ? null : Best::build(Signals::withCurrentOdds($sd['list'] ?? []), $mo);
+    $bestAt = $sd['at'] ?? null;
+    view('best', compact('days', 'bd', 'mo', 'best', 'bestAt'));
     break;
 
 case 'fav':
