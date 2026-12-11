@@ -42,8 +42,8 @@
     <b style="display:block;margin-top:16px">Canlı sinyaller</b>
     <div class="cbx"><label><input type="checkbox" name="live_on" <?= $ck($pr['live_on']) ?>> Gönder</label></div>
     <div class="row2">
-      <label>En az olasılık<select name="live_p"><?php foreach ([.8, .85, .9, .95] as $v): ?><option value="<?= $v ?>" <?= abs($pr['live_p'] - $v) < .001 ? 'selected' : '' ?>>%<?= $v * 100 ?></option><?php endforeach; ?></select></label>
-      <label>En az oran<select name="live_o"><?php foreach ([1, 1.1, 1.2, 1.35, 1.5] as $v): ?><option value="<?= $v ?>" <?= abs($pr['live_o'] - $v) < .001 ? 'selected' : '' ?>><?= $v == 1 ? 'Hepsi' : number_format($v, 2, ',', '') ?></option><?php endforeach; ?></select></label>
+      <label>En az olasılık<select name="live_p"><?php foreach ([.75, .8, .85, .9, .95] as $v): ?><option value="<?= $v ?>" <?= abs($pr['live_p'] - $v) < .001 ? 'selected' : '' ?>>%<?= $v * 100 ?></option><?php endforeach; ?></select></label>
+      <label>En az oran<select name="live_o"><?php foreach ([1.4, 1.5, 1.7, 2] as $v): ?><option value="<?= $v ?>" <?= abs($pr['live_o'] - $v) < .001 ? 'selected' : '' ?>><?= $v == 1 ? 'Hepsi' : number_format($v, 2, ',', '') ?></option><?php endforeach; ?></select></label>
     </div>
     <button class="btn primary block">Kaydet</button>
     <p class="hint">Her sinyal bir kez gönderilir. Botta <b>/sinyal</b>, <b>/canli</b>, <b>/kupon</b>, <b>/durum</b> komutlarını da kullanabilirsin.</p>
@@ -79,7 +79,7 @@
           <label>Maça kalan<select name="pre_h"><?php foreach ([1, 3, 6, 12] as $v): ?><option value="<?= $v ?>" <?= (int)$cp['pre_h'] === $v ? 'selected' : '' ?>><?= $v ?> saat</option><?php endforeach; ?></select></label></div>
         <b style="display:block;margin-top:12px" class="sm">Kanal filtresi · canlı</b>
         <div class="cbx"><label><input type="checkbox" name="live_on" <?= $ck($cp['live_on']) ?>> Gönder</label></div>
-        <div class="row2"><label>Olasılık<?= $sel('live_p', [.8, .85, .9, .95], $cp['live_p'], true) ?></label><label>En az oran<?= $sel('live_o', [1, 1.1, 1.2, 1.35, 1.5], $cp['live_o']) ?></label></div>
+        <div class="row2"><label>Olasılık<?= $sel('live_p', [.75, .8, .85, .9, .95], $cp['live_p'], true) ?></label><label>En az oran<?= $sel('live_o', [1.4, 1.5, 1.7, 2], $cp['live_o']) ?></label></div>
         <?php if ($e = setting('tg_ch_err', '')): ?><div class="msg err" style="margin-top:10px">Son hata: <?= h($e) ?></div><?php endif; ?>
         <div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" style="flex:1">Kaydet</button><button class="btn" name="test" value="1">Kaydet ve dene</button></div>
       </form>

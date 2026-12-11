@@ -6,7 +6,7 @@ define('ROOT', dirname(__DIR__));
 define('SRC', ROOT . '/src');
 define('STORAGE', ROOT . '/storage');
 define('VERSION', '3.3.1');
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 date_default_timezone_set('Europe/Istanbul');
 mb_internal_encoding('UTF-8');

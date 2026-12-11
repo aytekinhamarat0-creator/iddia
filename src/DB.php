@@ -72,6 +72,15 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v14: Telegram canlı bildirim herkes için %75+ ve en az 1.40 oran (kanal dahil)
+        if (!self::val("SELECT v FROM settings WHERE k = 'tg_live_v14'")) {
+            $fix = function (?string $j): string { $p = json_decode((string)$j, true) ?: []; $p['live_on'] = 1; $p['live_p'] = 0.75; $p['live_o'] = 1.40; return json_encode($p); };
+            foreach (self::all("SELECT id, tg_prefs FROM users") as $u) self::q("UPDATE users SET tg_prefs = ? WHERE id = ?", [$fix($u['tg_prefs']), $u['id']]);
+            $ch = self::val("SELECT v FROM settings WHERE k = 'tg_ch_prefs'");
+            if ($ch === null || $ch === false) self::q("INSERT INTO settings (k, v) VALUES ('tg_ch_prefs', ?)", [$fix(null)]);
+            else self::q("UPDATE settings SET v = ? WHERE k = 'tg_ch_prefs'", [$fix($ch)]);
+            self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('tg_live_v14', '1')");
+        }
         // v13: Portekiz, Belçika, İskoçya geri açıldı (Danimarka arşivsiz: A119)
         if (!self::val("SELECT v FROM settings WHERE k = 'leagues_v13'")) {
             self::pdo()->exec("UPDATE leagues SET active = 1 WHERE code IN ('P1', 'B1', 'SC0')");

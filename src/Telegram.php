@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Telegram botu: bağlama (/start kodu), kişisel filtreli sinyal bildirimi */
 final class Telegram
 {
-    public const DEF = ['pre_on' => 1, 'pre_p' => 0.90, 'pre_o' => 1.30, 'pre_val' => 0, 'pre_h' => 3, 'live_on' => 1, 'live_p' => 0.80, 'live_o' => 1.40];
+    public const DEF = ['pre_on' => 1, 'pre_p' => 0.90, 'pre_o' => 1.30, 'pre_val' => 0, 'pre_h' => 3, 'live_on' => 1, 'live_p' => 0.75, 'live_o' => 1.40];
 
     public static function ready(): bool { return (string)setting('tg_token', '') !== '' && (string)setting('tg_bot', '') !== ''; }
 
@@ -137,7 +137,7 @@ final class Telegram
                 $l = self::candidates('pre', ['pre_p' => min($p['pre_p'], .85), 'pre_o' => 1, 'pre_val' => 0, 'pre_h' => 3] + $p, 8);
                 self::send($chat, $l ? self::render('pre', $l) : 'Önümüzdeki 3 saatte %85+ sinyal yok.'); return;
             case '/canli':
-                $l = self::candidates('live', ['live_p' => min($p['live_p'], .85), 'live_o' => 1] + $p, 8);
+                $l = self::candidates('live', ['live_p' => min($p['live_p'], .85), 'live_o' => 1.4] + $p, 8);
                 self::send($chat, $l ? self::render('live', $l) : 'Şu an güçlü canlı sinyal yok.'); return;
             case '/kupon':
                 $c = []; foreach (self::candidates('pre', ['pre_p' => .85, 'pre_o' => 1.2, 'pre_val' => 0, 'pre_h' => 6] + $p, 200) as $x) { if (isset($c[$x['fid']]) || !Market::scoreOnly($x['m'])) continue; $c[$x['fid']] = $x; if (count($c) === 3) break; }

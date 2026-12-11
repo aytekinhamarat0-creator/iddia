@@ -10,7 +10,7 @@ declare(strict_types=1);
 final class LiveSignals
 {
     public const STORE_P = 0.70;
-    public const SHOW_P = 0.80;
+    public const SHOW_P = 0.75;
     public const MIN_ODD = 1.40; // canlı sinyal yalnız güncel oranı en az 1,40 olan seçeneklerde
     private const ODDS_EVERY = 120;
     private const STATS_EVERY = 240;

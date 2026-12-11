@@ -193,7 +193,7 @@ case 'telegram':
         } elseif ($act === 'prefs') {
             $f = fn($k, $min, $max, $d) => max($min, min($max, (float)str_replace(',', '.', (string)($_POST[$k] ?? $d))));
             $pr = ['pre_on' => isset($_POST['pre_on']) ? 1 : 0, 'pre_p' => $f('pre_p', .7, .99, .9), 'pre_o' => $f('pre_o', 1, 5, 1.3), 'pre_val' => isset($_POST['pre_val']) ? 1 : 0, 'pre_h' => (int)$f('pre_h', 1, 48, 3),
-                   'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .8, .99, .9), 'live_o' => $f('live_o', 1, 5, 1.2)];
+                   'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .75, .99, .75), 'live_o' => $f('live_o', 1.4, 5, 1.4)];
             DB::update('users', ['tg_prefs' => json_encode($pr)], 'id=?', [$me['id']]);
             flash('Bildirim ayarların kaydedildi');
         } elseif ($act === 'unlink') { DB::update('users', ['tg_chat' => null], 'id=?', [$me['id']]); flash('Telegram bağlantısı kaldırıldı'); }
@@ -214,7 +214,7 @@ case 'telegram':
             setting_set('tg_ch_id', trim((string)($_POST['ch_id'] ?? '')));
             setting_set('tg_ch_on', isset($_POST['ch_on']) ? '1' : '0');
             setting_set('tg_ch_prefs', json_encode(['pre_on' => isset($_POST['pre_on']) ? 1 : 0, 'pre_p' => $f('pre_p', .7, .99, .9), 'pre_o' => $f('pre_o', 1, 5, 1.3), 'pre_val' => isset($_POST['pre_val']) ? 1 : 0,
-                'pre_h' => (int)$f('pre_h', 1, 48, 3), 'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .8, .99, .9), 'live_o' => $f('live_o', 1, 5, 1.2)]));
+                'pre_h' => (int)$f('pre_h', 1, 48, 3), 'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .75, .99, .75), 'live_o' => $f('live_o', 1.4, 5, 1.4)]));
             setting_set('tg_ch_err', '');
             if (isset($_POST['test']) && setting('tg_ch_id', '') !== '') { try { Telegram::send((string)setting('tg_ch_id'), '🔔 OranLab kanal bağlantısı çalışıyor.'); flash('Kanala deneme mesajı gönderildi'); } catch (Throwable $e) { flash('Kanal: ' . $e->getMessage() . ' — botu kanala yönetici olarak eklediğinden emin ol.', 'err'); } }
             else flash('Kanal ayarları kaydedildi');
