@@ -173,3 +173,10 @@ document.addEventListener('click',function(e){
   setInterval(function(){if(document.hidden)return;fetch('index.php?p=live_sig',{credentials:'same-origin'}).then(function(r){return r.text()}).then(function(h){
     var box=document.getElementById('lsig');if(!box||h.indexOf('id="lsig"')<0)return;var t=document.createElement('div');t.innerHTML=h;box.replaceWith(t.firstElementChild);run()}).catch(function(){})},30000);
 })();
+/* Tüm oranlar: pazar arama */
+(function(){
+  var q=document.getElementById('aoQ');if(!q)return;
+  q.addEventListener('input',function(){var v=q.value.toLocaleLowerCase('tr').trim(),n=0;
+    document.querySelectorAll('#ao .ao-m').forEach(function(m){var ok=!v||m.dataset.q.indexOf(v)>-1||m.textContent.toLocaleLowerCase('tr').indexOf(v)>-1;m.hidden=!ok;if(ok){n++;if(v)m.open=true}});
+    document.getElementById('aoN').hidden=!!n});
+})();

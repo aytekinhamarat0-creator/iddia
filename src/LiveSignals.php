@@ -33,6 +33,7 @@ final class LiveSignals
             foreach ($j['response'] ?? [] as $r) {
                 $id = (int)($r['fixture']['id'] ?? 0);
                 if (!$id) continue;
+                AllOdds::save($id, $r['odds'] ?? [], true);
                 $lo = self::parseOdds($r['odds'] ?? []);
                 if ($lo) { DB::update('fixtures', ['lodds' => json_encode($lo, JSON_UNESCAPED_UNICODE), 'lodds_at' => date('Y-m-d H:i:s')], 'api_id=?', [$id]); $fetched++; }
             }

@@ -57,6 +57,7 @@ function sheet_data(): array
             $f['typed'] = true;
         }
     }
+    if ($f && !$manual && empty($f['typed'])) $f = AllOdds::refresh($f); // oran 10 dk'dan eskiyse bu maçınkini hemen yenile
     if ($f && !$manual && !in_array((int)$f['api_id'], array_map('intval', array_column($list, 'api_id')), true)) array_unshift($list, $f); // seçili maç listede yoksa ekle
     $o = Sheet::options($_GET, $f);
     $rows = $f && !empty($f['o1']) ? Sheet::rows($f, $o) : [];

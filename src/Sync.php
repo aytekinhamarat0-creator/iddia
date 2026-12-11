@@ -218,6 +218,8 @@ final class Sync
         return $out;
     }
 
+    public static function applyOddsPublic(array $r): bool { return self::applyOdds($r); }
+
     private static function applyOdds(array $r): bool
     {
         $id = (int)($r['fixture']['id'] ?? 0);
@@ -231,6 +233,7 @@ final class Sync
         $old = DB::one('SELECT o1, ox, o2, oov, oun FROM fixtures WHERE api_id=?', [$id]);
         if (!$o || !$old) return false;
         $xo = self::extraOdds($bets);
+        AllOdds::save($id, $bets);
         DB::update('fixtures', $o + ['odds_at' => date('Y-m-d H:i:s')] + ($xo ? ['xodds' => json_encode($xo, JSON_UNESCAPED_UNICODE)] : []), 'api_id=?', [$id]);
         $chg = false;
         foreach (OddsMove::KEYS as $k) if (isset($o[$k]) && abs((float)$old[$k] - $o[$k]) > .001) $chg = true;

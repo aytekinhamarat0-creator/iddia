@@ -35,6 +35,25 @@
   <?php endif; ?>
 </section>
 
+<?php $ao = $f && !$manual ? AllOdds::view($f) : []; ?>
+<?php if ($ao): ?>
+<section class="ao" id="ao">
+  <div class="ao-h"><h2>Tüm oranlar</h2>
+    <span class="ao-t"><?= !empty($ao['live']) ? '<b class="ls-min">canlı</b> · ' : '' ?><?= !empty($f['odds_at']) ? 'maç öncesi ' . substr($f['odds_at'], 11, 5) : '' ?></span></div>
+  <label class="search ao-q"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="aoQ" type="search" placeholder="Pazar ara: ev sahibi, korner, skor…" autocomplete="off"></label>
+  <?php foreach (['live' => 'Canlı oranlar', 'pre' => 'Maç öncesi oranlar'] as $k => $t): if (empty($ao[$k])) continue; ?>
+    <?php if (count($ao) > 1): ?><div class="ao-sec <?= $k ?>"><?= $t ?></div><?php endif; ?>
+    <?php foreach ($ao[$k] as $i => $mk): ?>
+    <details class="ao-m" data-q="<?= h(mb_strtolower($mk['n'] . ' ' . $mk['raw'])) ?>" <?= $i < 4 ? 'open' : '' ?>>
+      <summary><span><?= h($mk['n']) ?></span><em><?= count($mk['v']) ?></em></summary>
+      <div class="ao-v"><?php foreach ($mk['v'] as [$lb, $od]): ?><div><span><?= h($lb) ?></span><b><?= odd($od) ?></b></div><?php endforeach; ?></div>
+    </details>
+    <?php endforeach; ?>
+  <?php endforeach; ?>
+  <p class="ao-none" id="aoN" hidden>Bu aramaya uyan pazar yok.</p>
+</section>
+<?php endif; ?>
+
 <details class="sx-filter" <?= isset($_GET['k']) || isset($_GET['d']) ? '' : '' ?>>
   <summary><span class="sx-fi"><?= icon('menu') ?> Filtreler</span><span class="sx-fl"><?php foreach ($fl as $x): ?><em><?= h($x) ?></em><?php endforeach; ?></span></summary>
   <form method="get" class="sx-ff">

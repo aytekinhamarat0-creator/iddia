@@ -72,6 +72,9 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v11: tüm pazarların ham oranları (maç öncesi + canlı)
+        $big = self::sqlite() ? 'TEXT' : 'MEDIUMTEXT';
+        foreach (["aodds $big NULL", "alodds $big NULL"] as $col) { try { self::pdo()->exec("ALTER TABLE fixtures ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v10: oranın çekildiği an
         try { self::pdo()->exec('ALTER TABLE fixtures ADD COLUMN odds_at DATETIME NULL'); } catch (PDOException $e) { /* zaten var */ }
         // v9: Telegram bağlantısı
