@@ -55,7 +55,7 @@ final class Signals
             $x['oat'] = $at;
         }
         unset($x);
-        if ($live) $list = array_values(array_filter($list, fn($r) => empty($r['stale'])));
+        if ($live) $list = array_values(array_filter($list, fn($r) => empty($r['stale']) && ($r['odd'] ?? 0) >= LiveSignals::MIN_ODD));
         return $list;
     }
     private const NEAR_TTL = 900;    // bugün ve yarın: 15 dk

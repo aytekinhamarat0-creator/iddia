@@ -9,8 +9,9 @@ declare(strict_types=1);
  */
 final class LiveSignals
 {
-    public const STORE_P = 0.80;
-    public const SHOW_P = 0.90;
+    public const STORE_P = 0.70;
+    public const SHOW_P = 0.80;
+    public const MIN_ODD = 1.40; // canlı sinyal yalnız güncel oranı en az 1,40 olan seçeneklerde
     private const ODDS_EVERY = 120;
     private const STATS_EVERY = 240;
     private const LIVE = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT'];
@@ -136,12 +137,23 @@ final class LiveSignals
         return 0.0; // uzatma / penaltı: sinyal yok
     }
 
-    /** Arşiv: benzer oran + aynı ilk yarı skoru → maç sonu dağılımı */
+    /**
+     * Arşiv: maç öncesi oranı benzer geçmiş maçlar.
+     * Devre arası / 2. yarı: aynı ilk yarı skoruyla biten maçların maç sonu dağılımı.
+     * 1. yarı (20. dk sonrası): ilk yarıyı şu anki skorla kapatan maçlar (skor durumu en yakın örnek).
+     */
     private static function archive(array $f): ?array
     {
-        if (!in_array($f['status'], ['HT', '2H'], true) || $f['hth'] === null) return null;
-        $rows = array_filter(Sheet::rows($f, Sheet::options(['d' => '0.20'], $f), 3000), fn($m) => (int)$m['hthg'] === (int)$f['hth'] && (int)$m['htag'] === (int)$f['hta']);
-        return count($rows) >= 30 ? array_values($rows) : null;
+        if (in_array($f['status'], ['HT', '2H'], true) && $f['hth'] !== null) { $h = (int)$f['hth']; $a = (int)$f['hta']; }
+        elseif ($f['status'] === '1H' && (int)$f['minute'] >= 20) { $h = (int)$f['gh']; $a = (int)$f['ga']; }
+        else return null;
+        static $memo = [];
+        $k = $f['api_id'] . "|$h|$a";
+        if (!isset($memo[$k])) {
+            $rows = array_filter(Sheet::rows($f, Sheet::options(['d' => '0.20'], $f), 3000), fn($m) => (int)$m['hthg'] === $h && (int)$m['htag'] === $a);
+            $memo[$k] = count($rows) >= 30 ? array_values($rows) : null;
+        }
+        return $memo[$k];
     }
 
     public static function build(): array
@@ -180,23 +192,31 @@ final class LiveSignals
             // Canlı oran yalnız taze ise (son 5 dk) kullanılır; bahis şirketi pazarı kapattıysa eski oran gösterilmez
             $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 300 ? (json_decode($f['lodds'], true) ?: []) : [];
             foreach ($mk as $lb => $c) {
-                $p = $pr($c); $src = 'model'; $n = null;
+                // 1) Model: kalan süre + skor + kırmızı kart + baskı → Poisson
+                $pm = $pr($c); $p = $pm; $src = ['model']; $n = null; $pa = null; $pk = null;
+                // 2) Arşiv: benzer oranlı geçmiş maçlarda aynı skor durumundan sonra ne oldu
                 if ($arch) {
                     $hit = count(array_filter($arch, fn($m) => $c((int)$m['fthg'], (int)$m['ftag'])));
                     $pa = $hit / count($arch);
-                    $w = $f['status'] === 'HT' ? 0.5 : max(0.2, 0.5 - ((int)$f['minute'] - 45) / 100); // dakika ilerledikçe model ağırlığı artar
-                    $p = (1 - $w) * $p + $w * $pa; $src = 'model+arşiv'; $n = count($arch);
+                    $w = $f['status'] === '1H' ? 0.15 + 0.15 * min(1, ((int)$f['minute'] - 20) / 25)  // 1. yarıda arşiv daha az belirleyici
+                        : ($f['status'] === 'HT' ? 0.45 : max(0.2, 0.45 - ((int)$f['minute'] - 45) / 100)); // 2. yarıda dakika ilerledikçe model ağırlığı artar
+                    $p = (1 - $w) * $p + $w * $pa; $src[] = 'arşiv'; $n = count($arch);
                 }
-                if ($p < self::STORE_P || $p > 0.995) continue; // kesinleşmiş gibi olanları gösterme
-                if (isset($lo[$lb]) && $lo[$lb] < 1.04) continue;   // piyasa da kesin görüyor: değeri yok
+                // 3) Piyasa: güncel canlı oranın marjsız olasılığı (genel görüş)
+                if ($lo && ($pk = Market::implied($lb, $lo)) !== null) { $p = 0.75 * $p + 0.25 * $pk; $src[] = 'piyasa'; }
+                if ($p < self::STORE_P || $p > 0.995) continue;      // kesinleşmiş gibi olanları gösterme
                 $odd = Signals::saneOdd($lo[$lb] ?? null, $p);
+                if (!$odd || $odd < self::MIN_ODD) continue;         // güncel oranı 1,40 altı ya da oran yok: sinyal verme
+                $src = implode('+', $src);
                 $list[] = ['fid' => (int)$f['api_id'], 'home' => $f['home_name'], 'away' => $f['away_name'], 'league' => league_name($f['league_code'], $f),
-                    'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $odd, 'src' => $src, 'n' => $n,
+                    'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $odd, 'src' => $src, 'n' => $n, 'pm' => round($pm, 3), 'pa' => $pa === null ? null : round($pa, 3), 'pk' => $pk === null ? null : round($pk, 3),
                     'red' => $rh + $ra, 'ev' => $odd ? round($p * $odd - 1, 4) : null, 'press' => $press ? [round($press[0], 2), round($press[1], 2)] : null,
                     'kickoff' => $f['kickoff'], 'lg' => $f['league_code'], 'g' => preg_match('/(Üst|Alt|KG)/u', $lb) ? 'Gol' : 'Maç sonucu'];
             }
         }
+        // Aynı maçta en fazla 3 seçenek: liste tek maçla dolmasın
         usort($list, fn($a, $b) => [$b['p'], $b['odd'] ?? 0] <=> [$a['p'], $a['odd'] ?? 0]);
+        $cnt = []; $list = array_values(array_filter($list, function ($x) use (&$cnt) { $cnt[$x['fid']] = ($cnt[$x['fid']] ?? 0) + 1; return $cnt[$x['fid']] <= 3; }));
         $d = ['at' => date('Y-m-d H:i:s'), 'n' => count($fx), 'list' => $list];
         @mkdir(STORAGE . '/cache', 0755, true);
         file_put_contents(self::file(), json_encode($d, JSON_UNESCAPED_UNICODE));

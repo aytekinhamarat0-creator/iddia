@@ -158,7 +158,7 @@ document.addEventListener('click',function(e){
 /* Canlı sinyaller: 30 sn'de bir yenile, filtreyi koru */
 (function(){
   if(!document.getElementById('lsig'))return;
-  var st={p:'0.9',o:'0'};try{st=Object.assign(st,JSON.parse(localStorage.getItem('lsigf')||'{}'))}catch(e){}
+  var st={p:'0.8',o:'0'};try{st=Object.assign(st,JSON.parse(localStorage.getItem('lsigf2')||'{}'))}catch(e){}
   function run(){
     var box=document.getElementById('lsig');if(!box)return;var rows=box.querySelectorAll('.ls-r'),n=0,fx={};
     [].forEach.call(rows,function(r){var ok=+r.dataset.p>=+st.p-1e-9&&(!+st.o||+r.dataset.o>=+st.o-1e-9);r.classList.toggle('hid',!ok);if(ok){n++;fx[r.dataset.fid]=1}});
@@ -166,7 +166,7 @@ document.addEventListener('click',function(e){
     var N=document.getElementById('lsN');if(N)N.hidden=!!n||!rows.length;
     var sm=[];box.querySelectorAll('#lsgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){var on=b.dataset.v===String(st[c.dataset.k]);b.classList.toggle('on',on);if(on&&(c.dataset.k==='p'||b.dataset.v!=='0'))sm.push(b.textContent)})});
     var S=document.getElementById('lsgfSum');if(S)S.textContent=sm.join(' · ');
-    try{localStorage.setItem('lsigf',JSON.stringify(st))}catch(e){}
+    try{localStorage.setItem('lsigf2',JSON.stringify(st))}catch(e){}
   }
   document.addEventListener('click',function(e){var b=e.target.closest('#lsgf button');if(!b)return;st[b.parentNode.dataset.k]=b.dataset.v;run()});
   run();

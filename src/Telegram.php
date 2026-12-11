@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Telegram botu: bağlama (/start kodu), kişisel filtreli sinyal bildirimi */
 final class Telegram
 {
-    public const DEF = ['pre_on' => 1, 'pre_p' => 0.90, 'pre_o' => 1.30, 'pre_val' => 0, 'pre_h' => 3, 'live_on' => 1, 'live_p' => 0.90, 'live_o' => 1.20];
+    public const DEF = ['pre_on' => 1, 'pre_p' => 0.90, 'pre_o' => 1.30, 'pre_val' => 0, 'pre_h' => 3, 'live_on' => 1, 'live_p' => 0.80, 'live_o' => 1.40];
 
     public static function ready(): bool { return (string)setting('tg_token', '') !== '' && (string)setting('tg_bot', '') !== ''; }
 
