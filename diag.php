@@ -35,7 +35,9 @@ if (($_POST['test'] ?? '') === 'tg') {
     $ch = curl_init('https://api.telegram.org'); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_NOBODY => true]); curl_exec($ch); $o['tg']['erisim'] = curl_errno($ch) ? curl_error($ch) : 'HTTP ' . curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
 }
 if (($_POST['test'] ?? '') === 'livesig') { @set_time_limit(300); setting_set('sync_lodds', '2000-01-01'); $o['ls_tick'] = LiveSignals::tick(); $L = LiveSignals::get();
-    $o['ls_sample'] = array_map(fn($x) => "{$x['home']} {$x['gh']}-{$x['ga']} {$x['away']} {$x['min']} | {$x['m']} %" . round($x['p'] * 100) . " {$x['src']} " . ($x['odd'] ?? '-'), array_slice($L['list'], 0, 25)); }
+    $o['ls_sample'] = array_map(fn($x) => "{$x['home']} {$x['gh']}-{$x['ga']} {$x['away']} {$x['min']} | {$x['m']} %" . round($x['p'] * 100) . " {$x['src']} " . ($x['odd'] ?? '-'), array_slice($L['list'], 0, 25));
+    $o['ls_fx'] = array_map(fn($f) => "{$f['api_id']} {$f['league_code']} {$f['home']} {$f['gh']}-{$f['ga']} {$f['away']} {$f['status']} {$f['minute']}' upd:" . substr((string)$f['updated_at'], 11) . ' lodds:' . substr((string)$f['lodds_at'], 11) . ' lam:' . ($f['lam_h'] ?? '-') . ' o1:' . ($f['o1'] ?? '-'), DB::all("SELECT * FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT') LIMIT 30"));
+    $o['now'] = date('H:i:s'); $o['set'] = ['sync_live' => setting('sync_live'), 'sync_lodds' => setting('sync_lodds'), 'tick_at' => setting('tick_at')]; }
 if (($_POST['test'] ?? '') === 'liveodds') {
     $j = Api::get('/odds/live', []);
     $o['lo_results'] = $j['results'] ?? null; $o['lo_errors'] = $j['errors'] ?? null;
