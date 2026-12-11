@@ -14,6 +14,14 @@ final class Sync
     /** Yakın günlerin oran yenileme aralığı (sn) */
     private const ODDS_EVERY = ['pro' => 1800, 'ultra' => 900, 'mega' => 600];
 
+    /**
+     * Sistemdeki ligler: 5 büyük lig + Türkiye ve alt ligleri, Avrupa kupaları (API lig numaraları).
+     * İngiltere 1-4, İspanya 1-2, İtalya 1-2, Almanya 1-3, Fransa 1-2, Türkiye 1-2, Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi.
+     */
+    public const ALLOWED = [39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 80, 61, 62, 203, 204, 2, 3, 848];
+    /** Arşivi olan bizim kodlar (football-data) */
+    public const OUR = ['E0', 'E1', 'E2', 'E3', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2', 'F1', 'F2', 'T1'];
+
     /** Ücretsiz planda yalnız seçili ligler, ücretlide bütün maçlar */
     public static function allLeagues(): bool { return Api::plan() !== 'free'; }
 
@@ -95,6 +103,7 @@ final class Sync
     {
         static $map = null; $map ??= self::map();
         $id = (int)($f['league']['id'] ?? 0);
+        if (!in_array($id, self::ALLOWED, true)) return null; // bilinmeyen / iddaada olmayan ligler alınmaz
         if (isset($map[$id])) return $map[$id];
         return $id && self::allLeagues() ? 'A' . $id : null;
     }
@@ -161,13 +170,19 @@ final class Sync
     public static function odds(string $date): int
     {
         if (self::allLeagues()) {
-            // Tüm liglerin o günkü oranları (sayfa başına 10 maç)
-            $n = 0; $page = 1;
-            do {
-                $j = Api::get('/odds', ['date' => $date, 'bookmaker' => (int)setting('bookmaker', 8), 'timezone' => 'Europe/Istanbul', 'page' => $page]);
-                foreach ($j['response'] ?? [] as $r) if (self::applyOdds($r)) $n++;
-                $total = (int)($j['paging']['total'] ?? 1);
-            } while (++$page <= min($total, 100));
+            // Yalnız o gün maçı olan izinli liglerin oranları (lig başına; sayfa başına 10 maç)
+            $map = array_flip(self::map()); $n = 0;
+            $codes = array_column(DB::all("SELECT DISTINCT league_code FROM fixtures WHERE kickoff BETWEEN ? AND ? AND status IN ('NS','TBD','1H','HT','2H')", [$date . ' 00:00:00', $date . ' 23:59:59']), 'league_code');
+            foreach ($codes as $c) {
+                $lid = $c[0] === 'A' ? (int)substr($c, 1) : (int)($map[$c] ?? 0);
+                if (!$lid || !in_array($lid, self::ALLOWED, true)) continue;
+                $page = 1;
+                do {
+                    $j = Api::get('/odds', ['league' => $lid, 'season' => api_season(), 'date' => $date, 'bookmaker' => (int)setting('bookmaker', 8), 'timezone' => 'Europe/Istanbul', 'page' => $page]);
+                    foreach ($j['response'] ?? [] as $r) if (self::applyOdds($r)) $n++;
+                    $total = (int)($j['paging']['total'] ?? 1);
+                } while (++$page <= min($total, 6));
+            }
             return $n;
         }
         $codes = array_column(DB::all('SELECT DISTINCT league_code FROM fixtures WHERE kickoff BETWEEN ? AND ?', [$date . ' 00:00:00', $date . ' 23:59:59']), 'league_code');

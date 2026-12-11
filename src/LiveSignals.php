@@ -149,6 +149,8 @@ final class LiveSignals
         $fx = DB::all('SELECT * FROM fixtures WHERE status IN (' . DB::in(self::LIVE) . ')', self::LIVE);
         $list = [];
         foreach ($fx as $f) {
+            // Skoru 5 dakikadır güncellenmeyen maç: durumdan emin değiliz, sinyal üretme
+            if (empty($f['updated_at']) || strtotime((string)$f['updated_at']) < time() - 300) continue;
             $rem = self::remaining($f);
             if ($rem <= 0.03) continue;
             $lam = self::lambdas($f);
@@ -175,7 +177,8 @@ final class LiveSignals
             for ($k = 0; $k <= 1; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Üst"] = fn($h, $a) => $h + $a > $L; }
             for ($k = 0; $k <= 2; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Alt"] = fn($h, $a) => $h + $a < $L; }
             $arch = self::archive($f);
-            $lo = $f['lodds'] ? (json_decode($f['lodds'], true) ?: []) : [];
+            // Canlı oran yalnız taze ise (son 5 dk) kullanılır; bahis şirketi pazarı kapattıysa eski oran gösterilmez
+            $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 300 ? (json_decode($f['lodds'], true) ?: []) : [];
             foreach ($mk as $lb => $c) {
                 $p = $pr($c); $src = 'model'; $n = null;
                 if ($arch) {
@@ -186,7 +189,7 @@ final class LiveSignals
                 }
                 if ($p < self::STORE_P || $p > 0.995) continue; // kesinleşmiş gibi olanları gösterme
                 if (isset($lo[$lb]) && $lo[$lb] < 1.04) continue;   // piyasa da kesin görüyor: değeri yok
-                $odd = $lo[$lb] ?? null;
+                $odd = Signals::saneOdd($lo[$lb] ?? null, $p);
                 $list[] = ['fid' => (int)$f['api_id'], 'home' => $f['home_name'], 'away' => $f['away_name'], 'league' => league_name($f['league_code'], $f),
                     'min' => live_label($f), 'gh' => $gh, 'ga' => $ga, 'm' => $lb, 'p' => round($p, 4), 'odd' => $odd, 'src' => $src, 'n' => $n,
                     'red' => $rh + $ra, 'ev' => $odd ? round($p * $odd - 1, 4) : null, 'press' => $press ? [round($press[0], 2), round($press[1], 2)] : null,

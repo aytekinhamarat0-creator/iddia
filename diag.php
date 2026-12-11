@@ -19,6 +19,9 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'import') { @set_time_limit(600);
+    foreach (['E2', 'E3'] as $lg) foreach (season_list(5) as $se) { try { [$n, $u] = Importer::import(Importer::fetch(Importer::url($lg, $se)), $lg, $se); $o['import'][] = "$lg $se: $n yeni, $u güncel"; } catch (Throwable $e) { $o['import'][] = "$lg $se: " . $e->getMessage(); } }
+}
 if (($_POST['test'] ?? '') === 'karne') {
     $o['sl_ozet'] = DB::all('SELECT kind, result, COUNT(*) n, MIN(kickoff) ilk, MAX(kickoff) son FROM signal_log GROUP BY kind, result');
     $o['sl_bitmis_acik'] = DB::all("SELECT s.kind, s.market, s.kickoff, f.status, f.gh, f.ga FROM signal_log s LEFT JOIN fixtures f ON f.api_id=s.fixture_id WHERE s.result IS NULL AND s.kickoff < ? ORDER BY s.kickoff LIMIT 15", [date('Y-m-d H:i:s', strtotime('-3 hours'))]);
@@ -44,7 +47,8 @@ if (($_POST['test'] ?? '') === 'liveodds') {
 }
 if (($_POST['test'] ?? '') === 'sync') { @set_time_limit(600); $t0 = microtime(true); $o['sync'] = Sync::tick(true); $o['sync_sec'] = round(microtime(true) - $t0, 1); $o['used_after'] = Api::used();
     $o['db_after'] = ['fx_7gun' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]), 'fx_oranli' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE o1 IS NOT NULL AND kickoff>=?', [date('Y-m-d')]),
-        'canli' => (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')"), 'xodds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=?', [date('Y-m-d')]), 'xornek' => DB::val('SELECT xodds FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=? LIMIT 1', [date('Y-m-d')]), 'lig' => (int)DB::val('SELECT COUNT(DISTINCT league_code) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')])];
+        'canli' => (int)DB::val("SELECT COUNT(*) FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT')"), 'xodds' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=?', [date('Y-m-d')]), 'xornek' => DB::val('SELECT xodds FROM fixtures WHERE xodds IS NOT NULL AND kickoff>=? LIMIT 1', [date('Y-m-d')]), 'lig' => (int)DB::val('SELECT COUNT(DISTINCT league_code) FROM fixtures WHERE kickoff>=?', [date('Y-m-d')]),
+        'ligler' => array_column(DB::all('SELECT league_code, COUNT(*) n FROM fixtures WHERE kickoff>=? GROUP BY league_code', [date('Y-m-d')]), 'n', 'league_code')];
     $o['aodds_mac'] = (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE aodds IS NOT NULL AND kickoff>=?', [date('Y-m-d')]);
     $sa = DB::val('SELECT aodds FROM fixtures WHERE aodds IS NOT NULL AND kickoff>=? ORDER BY LENGTH(aodds) DESC LIMIT 1', [date('Y-m-d')]);
     if ($sa) { $mk = json_decode($sa, true); $o['aodds_pazar_sayisi'] = count($mk); $o['aodds_boyut'] = strlen($sa); $o['cevrilmemis'] = array_values(array_filter(array_map(fn($m) => AllOdds::name($m[0]) === $m[0] ? $m[0] : null, $mk))); }

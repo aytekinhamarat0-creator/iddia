@@ -16,6 +16,16 @@ final class Signals
     public const SOON_H = 3;
 
     /**
+     * Oran, olasılıkla çelişiyorsa (eski / yanlış eşleşmiş oran) kullanılmaz.
+     * Örn. %95 dediğimiz bir seçeneğe 1,60 (piyasa ~%60) görünüyorsa oran bayattır: gösterme.
+     */
+    public static function saneOdd($odd, float $p): ?float
+    {
+        if (!$odd || $odd <= 1) return null;
+        return abs(1 / $odd - $p) > 0.25 ? null : (float)$odd;
+    }
+
+    /**
      * Gösterim anında güncel oranı ekle: odd = şimdiki oran, odd0 = sinyal hesaplandığındaki oran, oat = oran saati.
      * Canlıda canlı oran (2 dk'da bir), maç öncesinde son bülten oranı kullanılır. Değer de güncel orana göre yeniden hesaplanır.
      */
@@ -24,20 +34,28 @@ final class Signals
         $ids = array_values(array_unique(array_column($list, 'fid')));
         if (!$ids) return $list;
         $fx = [];
-        foreach (array_chunk($ids, 500) as $ch) foreach (DB::all('SELECT api_id, o1, ox, o2, oov, oun, oby, obn, xodds, odds_at, lodds, lodds_at FROM fixtures WHERE api_id IN (' . DB::in($ch) . ')', $ch) as $r) $fx[(int)$r['api_id']] = $r;
+        foreach (array_chunk($ids, 500) as $ch) foreach (DB::all('SELECT api_id, o1, ox, o2, oov, oun, oby, obn, xodds, odds_at, lodds, lodds_at, gh, ga, status, minute FROM fixtures WHERE api_id IN (' . DB::in($ch) . ')', $ch) as $r) $fx[(int)$r['api_id']] = $r;
         foreach ($list as &$x) {
             $f = $fx[(int)$x['fid']] ?? null; if (!$f) continue;
-            if ($live) { $od = $f['lodds'] ? (json_decode($f['lodds'], true) ?: []) : []; $at = $f['lodds_at']; }
+            if ($live) {
+                $od = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 300 ? (json_decode($f['lodds'], true) ?: []) : []; $at = $f['lodds_at'];
+                // Sinyal hesaplandıktan sonra skor değiştiyse ya da maç bittiyse bu sinyal artık geçersiz
+                if ((int)$f['gh'] !== (int)($x['gh'] ?? -1) || (int)$f['ga'] !== (int)($x['ga'] ?? -1) || !is_live($f)) { $x['stale'] = true; }
+            }
             else {
                 $od = $f['xodds'] ? (json_decode($f['xodds'], true) ?: []) : [];
                 foreach (Favorites::ODD as $lb => $col) if (empty($od[$lb]) && !empty($f[$col])) $od[$lb] = (float)$f[$col];
                 $at = $f['odds_at'];
             }
-            $cur = isset($od[$x['m']]) ? (float)$od[$x['m']] : null;
+            $cur = self::saneOdd(isset($od[$x['m']]) ? (float)$od[$x['m']] : null, (float)$x['p']);
             $x['odd0'] = $x['odd'] ?? null;
             if ($cur) { $x['odd'] = $cur; $x['ev'] = round($x['p'] * $cur - 1, 4); }
+            elseif ($live) { $x['odd'] = null; $x['ev'] = null; } // canlıda taze ve tutarlı oran yoksa oran gösterme
+            else { $x['odd'] = self::saneOdd($x['odd'] ?? null, (float)$x['p']); if (!$x['odd']) $x['ev'] = null; }
             $x['oat'] = $at;
         }
+        unset($x);
+        if ($live) $list = array_values(array_filter($list, fn($r) => empty($r['stale'])));
         return $list;
     }
     private const NEAR_TTL = 900;    // bugün ve yarın: 15 dk
@@ -118,7 +136,7 @@ final class Signals
             $spread = count($comp) > 1 ? max($comp) - min($comp) : null;
             // Piyasa/model desteği belirsizliği azaltır: etkin örneğe ek güven
             $lbP = Market::lower($p, $neff * (1 + 0.5 * (count($comp) - 1)));
-            $odd = $odds[$lb] ?? null;
+            $odd = self::saneOdd($odds[$lb] ?? null, $p);
             $out[] = ['g' => $g, 'm' => $lb, 'p' => round($p, 4), 'lb' => round($lbP, 4), 'hit' => $hit, 'n' => $n, 'ne' => (int)round($neff),
                 'ev' => $odd ? round($p * $odd - 1, 4) : null, 'odd' => $odd ? (float)$odd : null,
                 'agree' => $spread === null ? null : ($spread <= 0.07 ? 1 : ($spread >= 0.20 ? -1 : 0)), 'c' => array_map(fn($v) => round($v, 3), $comp)];

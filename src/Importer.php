@@ -14,6 +14,7 @@ final class Importer
         'SC0' => ['Premiership', 'İskoçya', 179, 0, 11], 'D2' => ['2. Bundesliga', 'Almanya', 79, 0, 12],
         'I2' => ['Serie B', 'İtalya', 136, 0, 13], 'SP2' => ['La Liga 2', 'İspanya', 141, 0, 14],
         'F2' => ['Ligue 2', 'Fransa', 62, 0, 15], 'G1' => ['Super League', 'Yunanistan', 197, 0, 16],
+        'E2' => ['League One', 'İngiltere', 41, 1, 17], 'E3' => ['League Two', 'İngiltere', 42, 1, 18],
     ];
 
     public static function seed(): void
