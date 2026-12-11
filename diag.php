@@ -42,6 +42,13 @@ if (($_POST['test'] ?? '') === 'livesig') { @set_time_limit(300); setting_set('s
     $j = Api::get('/fixtures', ['live' => 'all']); $o['api_live'] = array_map(fn($r) => $r['league']['id'] . ' ' . $r['league']['name'] . ' ' . $r['teams']['home']['name'], array_values(array_filter($j['response'] ?? [], fn($r) => in_array((int)$r['league']['id'], Sync::ALLOWED, true))));
     $o['api_live_n'] = count($j['response'] ?? []);
     $o['now'] = date('H:i:s'); $o['set'] = ['sync_live' => setting('sync_live'), 'sync_lodds' => setting('sync_lodds'), 'tick_at' => setting('tick_at')]; }
+if (str_starts_with((string)($_POST['test'] ?? ''), 'lo:')) {
+    $fid = (int)substr($_POST['test'], 3); $j = Api::get('/odds/live', ['fixture' => $fid]); $r0 = $j['response'][0] ?? null;
+    $o['lo_fix'] = $r0['fixture'] ?? null; $o['lo_status'] = $r0['status'] ?? null; $o['lo_update'] = $r0['update'] ?? null; $o['lo_teams'] = $r0['teams'] ?? null;
+    $o['lo_bets'] = array_map(fn($b) => ($b['id'] ?? '') . ' | ' . ($b['name'] ?? '') . ' | ' . json_encode($b['values'] ?? []), array_values(array_filter($r0['odds'] ?? [], fn($b) => preg_match('/result|double|winner/i', (string)($b['name'] ?? '')))));
+    $o['db'] = DB::all('SELECT gh, ga, status, minute, lodds, lodds_at, updated_at FROM fixtures WHERE api_id=?', [$fid]);
+    $o['now'] = date('H:i:s');
+}
 if (($_POST['test'] ?? '') === 'liveodds') {
     $j = Api::get('/odds/live', []);
     $o['lo_results'] = $j['results'] ?? null; $o['lo_errors'] = $j['errors'] ?? null;
