@@ -19,6 +19,12 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'oh_last' => DB::val('SELECT MAX(taken_at) FROM odds_history'), 'oh_first' => DB::val('SELECT MIN(taken_at) FROM odds_history'),
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
+if (($_POST['test'] ?? '') === 'karne') {
+    $o['sl_ozet'] = DB::all('SELECT kind, result, COUNT(*) n, MIN(kickoff) ilk, MAX(kickoff) son FROM signal_log GROUP BY kind, result');
+    $o['sl_bitmis_acik'] = DB::all("SELECT s.kind, s.market, s.kickoff, f.status, f.gh, f.ga FROM signal_log s LEFT JOIN fixtures f ON f.api_id=s.fixture_id WHERE s.result IS NULL AND s.kickoff < ? ORDER BY s.kickoff LIMIT 15", [date('Y-m-d H:i:s', strtotime('-3 hours'))]);
+    $o['settle_simdi'] = SignalLog::settle();
+    $o['sl_ozet_sonra'] = DB::all('SELECT kind, result, COUNT(*) n FROM signal_log GROUP BY kind, result');
+}
 if (($_POST['test'] ?? '') === 'tg') {
     $tok = (string)setting('tg_token', '');
     $o['tg'] = ['token_var' => $tok !== '', 'token_bicim' => (bool)preg_match('/^\d{6,12}:[A-Za-z0-9_-]{30,}$/', $tok), 'token_uzunluk' => strlen($tok), 'bot' => setting('tg_bot', ''), 'site_url' => setting('site_url', ''), 'secret_var' => setting('tg_secret', '') !== ''];
