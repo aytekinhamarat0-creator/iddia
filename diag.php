@@ -37,6 +37,9 @@ if (($_POST['test'] ?? '') === 'tg') {
 if (($_POST['test'] ?? '') === 'livesig') { @set_time_limit(300); setting_set('sync_lodds', '2000-01-01'); $o['ls_tick'] = LiveSignals::tick(); $L = LiveSignals::get();
     $o['ls_sample'] = array_map(fn($x) => "{$x['home']} {$x['gh']}-{$x['ga']} {$x['away']} {$x['min']} | {$x['m']} %" . round($x['p'] * 100) . " {$x['src']} " . ($x['odd'] ?? '-'), array_slice($L['list'], 0, 25));
     $o['ls_fx'] = array_map(fn($f) => "{$f['api_id']} {$f['league_code']} {$f['home']} {$f['gh']}-{$f['ga']} {$f['away']} {$f['status']} {$f['minute']}' upd:" . substr((string)$f['updated_at'], 11) . ' lodds:' . substr((string)$f['lodds_at'], 11) . ' lam:' . ($f['lam_h'] ?? '-') . ' o1:' . ($f['o1'] ?? '-'), DB::all("SELECT * FROM fixtures WHERE status IN ('1H','HT','2H','ET','BT','P','LIVE','INT') LIMIT 30"));
+    $o['recent'] = array_map(fn($f) => "{$f['league_code']} {$f['home']}-{$f['away']} {$f['kickoff']} {$f['status']} {$f['gh']}-{$f['ga']} upd:" . substr((string)$f['updated_at'], 11), DB::all("SELECT * FROM fixtures WHERE kickoff BETWEEN ? AND ? ORDER BY kickoff", [date('Y-m-d H:i:s', time() - 4 * 3600), date('Y-m-d H:i:s', time() + 3 * 3600)]));
+    $j = Api::get('/fixtures', ['live' => 'all']); $o['api_live'] = array_map(fn($r) => $r['league']['id'] . ' ' . $r['league']['name'] . ' ' . $r['teams']['home']['name'], array_values(array_filter($j['response'] ?? [], fn($r) => in_array((int)$r['league']['id'], Sync::ALLOWED, true))));
+    $o['api_live_n'] = count($j['response'] ?? []);
     $o['now'] = date('H:i:s'); $o['set'] = ['sync_live' => setting('sync_live'), 'sync_lodds' => setting('sync_lodds'), 'tick_at' => setting('tick_at')]; }
 if (($_POST['test'] ?? '') === 'liveodds') {
     $j = Api::get('/odds/live', []);
