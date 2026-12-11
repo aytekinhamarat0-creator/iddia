@@ -5,7 +5,7 @@ ini_set('serialize_precision', '-1'); // JSON'da 1.28 gibi kısa ondalık
 define('ROOT', dirname(__DIR__));
 define('SRC', ROOT . '/src');
 define('STORAGE', ROOT . '/storage');
-define('VERSION', '2.9.1');
+define('VERSION', '3.0.0');
 const SCHEMA_VERSION = 10;
 
 date_default_timezone_set('Europe/Istanbul');

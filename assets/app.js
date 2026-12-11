@@ -103,7 +103,8 @@ document.addEventListener('click',function(e){
     });
     T.textContent=shown?shown+' sinyal · '+Object.keys(fx).length+' maç':'Uyan sinyal yok';
     N.hidden=!!shown;A.hidden=shown<=8;A.textContent=open?'Daha az göster':'Tümünü göster ('+shown+')';box.classList.toggle('open',open);
-    document.querySelectorAll('#sgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){b.classList.toggle('on',b.dataset.v===String(st[c.dataset.k]))})});
+    var sm=[];document.querySelectorAll('#sgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){var on=b.dataset.v===String(st[c.dataset.k]);b.classList.toggle('on',on);if(on&&(c.dataset.k==='p'||b.dataset.v!==def[c.dataset.k]))sm.push(b.textContent)})});
+    var S=document.getElementById('sgfSum');if(S)S.textContent=sm.join(' · ');
     try{localStorage.setItem('sigf',JSON.stringify(st))}catch(e){}
   }
   document.getElementById('sgf').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;st[b.parentNode.dataset.k]=b.dataset.v;run()});
@@ -163,7 +164,8 @@ document.addEventListener('click',function(e){
     [].forEach.call(rows,function(r){var ok=+r.dataset.p>=+st.p-1e-9&&(!+st.o||+r.dataset.o>=+st.o-1e-9);r.classList.toggle('hid',!ok);if(ok){n++;fx[r.dataset.fid]=1}});
     var T=document.getElementById('lsT');if(T&&rows.length)T.textContent=n?n+' anlık sinyal · '+Object.keys(fx).length+' maç':'Filtreye uyan canlı sinyal yok';
     var N=document.getElementById('lsN');if(N)N.hidden=!!n||!rows.length;
-    box.querySelectorAll('#lsgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){b.classList.toggle('on',b.dataset.v===String(st[c.dataset.k]))})});
+    var sm=[];box.querySelectorAll('#lsgf .sgf-c').forEach(function(c){[].forEach.call(c.children,function(b){var on=b.dataset.v===String(st[c.dataset.k]);b.classList.toggle('on',on);if(on&&(c.dataset.k==='p'||b.dataset.v!=='0'))sm.push(b.textContent)})});
+    var S=document.getElementById('lsgfSum');if(S)S.textContent=sm.join(' · ');
     try{localStorage.setItem('lsigf',JSON.stringify(st))}catch(e){}
   }
   document.addEventListener('click',function(e){var b=e.target.closest('#lsgf button');if(!b)return;st[b.parentNode.dataset.k]=b.dataset.v;run()});

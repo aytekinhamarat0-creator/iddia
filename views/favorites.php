@@ -33,7 +33,7 @@ $list = $tab === 'done' ? array_values(array_filter($all, fn($r) => $r['result']
     <?php $lastD = ''; foreach ($list as $r): $d = $r['kickoff'] ? substr($r['kickoff'], 0, 10) : '';
       $st = (int)($r['result'] ?? -1); $lv = $r['status'] && is_live($r); $nw = $lv ? Favorites::now($r) : null;
       if ($d !== $lastD): $lastD = $d; ?><tr class="ob-d"><td colspan="5"><?= $d ? h(rel_day($d)) : 'Maç kaydı silinmiş' ?></td></tr><?php endif; ?>
-      <tr class="<?= $r['result'] === null ? '' : ($st === 1 ? 'fv-ok' : ($st === 0 ? 'fv-no' : 'fv-void')) ?>">
+      <tr class="<?= $r['result'] === null ? '' : ($st === 1 ? 'fv-ok' : ($st === 0 ? 'fv-no' : 'fv-void')) ?>" onclick="location.href='<?= h(url('odds', ['id' => $r['fixture_id']])) ?>'">
         <td class="l"><span class="ob-tm"><?php if ($lv): ?><span class="ob-lv"><?= live_label($r) ?></span><?php else: ?><?= $r['kickoff'] ? substr($r['kickoff'], 11, 5) : '' ?><?php endif; ?> <em><?= h(mb_strimwidth(league_name((string)$r['league_code'], $r), 0, 24, '…')) ?></em></span>
           <b><?= h((string)$r['home_name']) ?><?php if ($r['gh'] !== null): ?><span class="ob-sc"><?= (int)$r['gh'] ?></span><?php endif; ?></b>
           <b><?= h((string)$r['away_name']) ?><?php if ($r['ga'] !== null): ?><span class="ob-sc"><?= (int)$r['ga'] ?></span><?php endif; ?></b></td>
