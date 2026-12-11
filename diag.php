@@ -20,7 +20,7 @@ $o['db'] = ['matches' => (int)DB::val('SELECT COUNT(*) FROM matches'), 'matches_
     'sync_at' => setting('sync_fixtures', ''), 'far_at' => setting('sync_far', ''),
     'fx_free' => (int)DB::val('SELECT COUNT(*) FROM fixtures WHERE api_id<0 AND kickoff>=?', [date('Y-m-d')])];
 if (($_POST['test'] ?? '') === 'import') { @set_time_limit(600);
-    foreach (['E2', 'E3'] as $lg) foreach (season_list(5) as $se) { try { [$n, $u] = Importer::import(Importer::fetch(Importer::url($lg, $se)), $lg, $se); $o['import'][] = "$lg $se: $n yeni, $u güncel"; } catch (Throwable $e) { $o['import'][] = "$lg $se: " . $e->getMessage(); } }
+    foreach (['P1', 'B1', 'SC0'] as $lg) foreach (season_list(5) as $se) { try { [$n, $u] = Importer::import(Importer::fetch(Importer::url($lg, $se)), $lg, $se); $o['import'][] = "$lg $se: $n yeni, $u güncel"; } catch (Throwable $e) { $o['import'][] = "$lg $se: " . $e->getMessage(); } }
 }
 if (($_POST['test'] ?? '') === 'karne') {
     $o['sl_ozet'] = DB::all('SELECT kind, result, COUNT(*) n, MIN(kickoff) ilk, MAX(kickoff) son FROM signal_log GROUP BY kind, result');

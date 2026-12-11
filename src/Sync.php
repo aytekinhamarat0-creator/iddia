@@ -16,11 +16,11 @@ final class Sync
 
     /**
      * Sistemdeki ligler: 5 büyük lig + Türkiye ve alt ligleri, Avrupa kupaları (API lig numaraları).
-     * İngiltere 1-4, İspanya 1-2, İtalya 1-2, Almanya 1-3, Fransa 1-2, Türkiye 1-2, Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi.
+     * İngiltere 1-4, İspanya 1-2, İtalya 1-2, Almanya 1-3, Fransa 1-2, Türkiye 1-2, Portekiz, Belçika, Danimarka, İskoçya, Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi.
      */
-    public const ALLOWED = [39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 80, 61, 62, 203, 204, 2, 3, 848];
+    public const ALLOWED = [39, 40, 41, 42, 140, 141, 135, 136, 78, 79, 80, 61, 62, 203, 204, 94, 144, 119, 179, 2, 3, 848];
     /** Arşivi olan bizim kodlar (football-data) */
-    public const OUR = ['E0', 'E1', 'E2', 'E3', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2', 'F1', 'F2', 'T1'];
+    public const OUR = ['E0', 'E1', 'E2', 'E3', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2', 'F1', 'F2', 'T1', 'P1', 'B1', 'SC0'];
 
     /** Ücretsiz planda yalnız seçili ligler, ücretlide bütün maçlar */
     public static function allLeagues(): bool { return Api::plan() !== 'free'; }

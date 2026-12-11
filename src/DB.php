@@ -72,11 +72,17 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v13: Portekiz, Belçika, İskoçya geri açıldı (Danimarka arşivsiz: A119)
+        if (!self::val("SELECT v FROM settings WHERE k = 'leagues_v13'")) {
+            self::pdo()->exec("UPDATE leagues SET active = 1 WHERE code IN ('P1', 'B1', 'SC0')");
+            foreach (glob(dirname(__DIR__) . '/storage/cache/sig*.json') ?: [] as $f) @unlink($f);
+            self::pdo()->exec("INSERT INTO settings (k, v) VALUES ('leagues_v13', '1')");
+        }
         // v12: yalnız büyük ligler ve alt ligleri — diğer liglerin kayıtlarını bir kez temizle
         if (!self::val("SELECT v FROM settings WHERE k = 'cleanup_v12'")) {
             Importer::seed(); // League One / League Two arşiv kodları (E2, E3)
-            $okA = array_map(fn($i) => 'A' . $i, [41, 42, 80, 204, 2, 3, 848]);
-            $keep = array_merge(['E0', 'E1', 'E2', 'E3', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2', 'F1', 'F2', 'T1'], $okA);
+            $okA = array_map(fn($i) => 'A' . $i, [41, 42, 80, 204, 119, 2, 3, 848]);
+            $keep = array_merge(['E0', 'E1', 'E2', 'E3', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2', 'F1', 'F2', 'T1', 'P1', 'B1', 'SC0'], $okA);
             $in = implode(',', array_map(fn($c) => self::pdo()->quote($c), $keep));
             self::pdo()->exec("UPDATE favorites SET result = 2, settled_at = CURRENT_TIMESTAMP WHERE result IS NULL AND fixture_id IN (SELECT api_id FROM fixtures WHERE league_code NOT IN ($in))");
             self::pdo()->exec("DELETE FROM signal_log WHERE result IS NULL AND fixture_id IN (SELECT api_id FROM fixtures WHERE league_code NOT IN ($in))");
