@@ -64,7 +64,8 @@ final class SignalLog
     /** Karne istatistikleri */
     public static function stats(string $kind, int $days): array
     {
-        $rows = DB::all('SELECT * FROM signal_log WHERE kind=? AND result IN (0,1) AND kickoff >= ? ORDER BY kickoff DESC', [$kind, date('Y-m-d', strtotime("-$days days"))]);
+        $kw = $kind === 'all' ? "kind IN ('pre','live')" : 'kind=' . DB::pdo()->quote($kind);
+        $rows = DB::all("SELECT * FROM signal_log WHERE $kw AND result IN (0,1) AND kickoff >= ? ORDER BY kickoff DESC", [date('Y-m-d', strtotime("-$days days"))]);
         $agg = function (array $rs) {
             $n = count($rs); $hit = count(array_filter($rs, fn($r) => (int)$r['result'] === 1));
             $wo = array_filter($rs, fn($r) => $r['odd'] !== null && $r['odd'] > 1);
@@ -79,6 +80,7 @@ final class SignalLog
         foreach ($rows as $r) { $d = substr((string)$r['kickoff'], 0, 10); $daily[$d][] = $r; }
         ksort($daily);
         return ['all' => $agg($rows), 'bands' => $bands, 'grp' => $by('grp'), 'market' => $by('market'), 'league' => $by('league_code'), 'value' => $val,
-                'daily' => array_map($agg, array_slice($daily, -30, null, true)), 'recent' => array_slice($rows, 0, 60), 'open' => (int)DB::val('SELECT COUNT(*) FROM signal_log WHERE kind=? AND result IS NULL', [$kind])];
+                'daily' => array_map($agg, array_slice($daily, -30, null, true)), 'recent' => array_slice($rows, 0, 60), 'open' => (int)DB::val("SELECT COUNT(*) FROM signal_log WHERE $kw AND result IS NULL"),
+                'next' => DB::val("SELECT MIN(kickoff) FROM signal_log WHERE $kw AND result IS NULL")];
     }
 }

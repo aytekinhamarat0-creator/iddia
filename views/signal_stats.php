@@ -5,20 +5,21 @@ $sg = fn($v) => $v === null ? '–' : ($v >= 0 ? '+' : '') . number_format($v, 2
 $rowsOf = function (array $g, int $min = 5) { uasort($g, fn($x, $y) => $y['n'] <=> $x['n']); return array_filter($g, fn($x) => $x['n'] >= $min); };
 ?>
 <nav class="dsel">
+  <a href="<?= url('signal_stats', ['k' => 'all', 'days' => $days]) ?>" class="<?= $kind === 'all' ? 'on' : '' ?>">Tümü</a>
   <a href="<?= url('signal_stats', ['k' => 'pre', 'days' => $days]) ?>" class="<?= $kind === 'pre' ? 'on' : '' ?>">Maç öncesi</a>
   <a href="<?= url('signal_stats', ['k' => 'live', 'days' => $days]) ?>" class="lv <?= $kind === 'live' ? 'on' : '' ?>">Canlı</a>
   <?php foreach ([7 => '7 gün', 30 => '30 gün', 90 => '90 gün', 365 => '1 yıl'] as $k => $t): ?><a href="<?= url('signal_stats', ['k' => $kind, 'days' => $k]) ?>" class="<?= $days === $k ? 'on' : '' ?>"><?= $t ?></a><?php endforeach; ?>
 </nav>
 
 <div class="pn-kpis">
-  <div class="pn-k"><span>Sonuçlanan sinyal</span><b><?= $a['n'] ?></b><small><?= $st['open'] ?> sinyal bekliyor</small></div>
+  <div class="pn-k"><span>Sonuçlanan sinyal</span><b><?= $a['n'] ?></b><small><?= $st['open'] ?> sinyal bekliyor<?= $st['next'] ? ' · ilk sonuç ~' . date('H:i', strtotime($st['next']) + 7200) : '' ?></small></div>
   <div class="pn-k <?= $a['rate'] !== null && $a['exp'] !== null ? ($a['rate'] >= $a['exp'] - 0.02 ? 'up' : 'dn') : '' ?>"><span>Gerçek tutma</span><b><?= $p100($a['rate']) ?></b><small>beklenen <?= $p100($a['exp']) ?></small></div>
   <div class="pn-k <?= $a['pl'] >= 0 ? 'up' : 'dn' ?>"><span>1 birim oynansa</span><b><?= $a['no'] ? $sg($a['pl']) : '–' ?></b><small><?= $a['no'] ?> oranlı sinyalde<?= $a['roi'] !== null ? ' · getiri ' . ($a['roi'] >= 0 ? '+' : '') . pct($a['roi']) : '' ?></small></div>
   <div class="pn-k <?= $st['value']['n'] ? ($st['value']['pl'] >= 0 ? 'up' : 'dn') : '' ?>"><span>Değerli sinyaller</span><b><?= $st['value']['n'] ? $p100($st['value']['rate']) : '–' ?></b><small><?= $st['value']['n'] ?> sinyal · <?= $st['value']['no'] ? $sg($st['value']['pl']) . ' birim' : 'henüz yok' ?></small></div>
 </div>
 
 <?php if (!$a['n']): ?>
-  <div class="card empty"><b>Henüz sonuçlanan sinyal yok</b><p>Sinyaller verildiği andan itibaren kaydediliyor; maçlar bittikçe burada tuttu/tutmadı oranları, olasılık bantları ve kâr/zarar oluşacak. İlk sonuçlar birkaç saat içinde gelir.</p></div>
+  <div class="card empty"><b>Bu sekmede henüz sonuçlanan sinyal yok</b><p><?= $st['open'] ?> sinyal kayıtlı ve maçlarının bitmesini bekliyor<?= $st['next'] ? '; ilki ' . h(rel_day(substr($st['next'], 0, 10))) . ' ' . date('H:i', strtotime($st['next'])) . "'de başlıyor" : '' ?>. Maç bitince tuttu/tutmadı burada görünür.</p></div>
 <?php else: ?>
 <section class="card">
   <div class="ch"><h2>Söylenen ile gerçekleşen</h2><span class="mut">kalibrasyon</span></div>

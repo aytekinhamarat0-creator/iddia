@@ -645,3 +645,12 @@ html[data-theme=dark] .sig-p.t80{background:rgba(251,191,36,.16);color:#fbbf24}
 .ao-v span{font-size:11.5px;color:var(--mut);line-height:1.25}
 .ao-v b{font-size:15px;font-weight:800;color:var(--acc)}
 .ao-none{margin:0;padding:14px;color:var(--mut);font-size:13px}
+/* telegram yönetimi */
+.tg-h{font-size:16px;font-weight:800;margin:18px 2px 10px}
+.tg-s summary{list-style:none;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.tg-s summary::-webkit-details-marker{display:none}
+.tg-s summary span{font-size:12.5px;color:var(--mut)}
+.tg-s[open] summary{margin-bottom:6px}
+.tg-vars{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tg-vars code{cursor:help}
+.form textarea{font:13px/1.5 ui-monospace,monospace}

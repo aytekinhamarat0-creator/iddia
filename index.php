@@ -136,7 +136,7 @@ case 'favorites':
 
 case 'signal_stats':
     SignalLog::settle();
-    $kind = ($_GET['k'] ?? 'pre') === 'live' ? 'live' : 'pre';
+    $kind = in_array($_GET['k'] ?? 'all', ['all', 'pre', 'live'], true) ? ($_GET['k'] ?? 'all') : 'all';
     $days = in_array((int)($_GET["days"] ?? 30), [7, 30, 90, 365], true) ? (int)($_GET["days"] ?? 30) : 30;
     $st = SignalLog::stats($kind, $days);
     view('signal_stats', compact('kind', 'days', 'st'));
@@ -186,6 +186,31 @@ case 'telegram':
             DB::update('users', ['tg_prefs' => json_encode($pr)], 'id=?', [$me['id']]);
             flash('Bildirim ayarların kaydedildi');
         } elseif ($act === 'unlink') { DB::update('users', ['tg_chat' => null], 'id=?', [$me['id']]); flash('Telegram bağlantısı kaldırıldı'); }
+        elseif (Auth::admin() && $act === 'tpl') {
+            foreach (array_keys(Telegram::TPL) as $k) { $v = str_replace("\r\n", "\n", trim((string)($_POST['t_' . $k] ?? ''))); setting_set('tg_t_' . $k, $v === Telegram::TPL[$k] ? '' : $v); }
+            setting_set('tg_max', (string)max(1, min(20, (int)($_POST['tg_max'] ?? 8))));
+            flash('Mesaj şablonları kaydedildi');
+        } elseif (Auth::admin() && $act === 'tpl_reset') { foreach (array_keys(Telegram::TPL) as $k) setting_set('tg_t_' . $k, ''); flash('Şablonlar varsayılana döndü'); }
+        elseif (Auth::admin() && $act === 'preview') {
+            $chat = (string)DB::val('SELECT tg_chat FROM users WHERE id=?', [$me['id']]);
+            $pre = array_slice(Signals::withCurrentOdds(Signals::day(date('Y-m-d'))['list'] ?? []), 0, 2) ?: [['kickoff' => date('Y-m-d') . ' 20:00:00', 'home' => 'Galatasaray', 'away' => 'Fenerbahçe', 'm' => '2,5 Üst', 'p' => .91, 'lb' => .84, 'odd' => 1.55, 'ev' => .41, 'league' => 'Süper Lig']];
+            $live = [['min' => "67'", 'home' => 'Beşiktaş', 'away' => 'Trabzonspor', 'gh' => 1, 'ga' => 0, 'm' => '1-X', 'p' => .93, 'odd' => 1.12]];
+            try { Telegram::send($chat, Telegram::render('pre', $pre)); Telegram::send($chat, Telegram::render('live', $live)); flash('Önizleme Telegram\'ına gönderildi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
+        } elseif (Auth::admin() && $act === 'profile') {
+            try { Telegram::profile(trim((string)($_POST['name'] ?? '')), trim((string)($_POST['short'] ?? '')), trim((string)($_POST['desc'] ?? ''))); flash('Bot profili güncellendi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
+        } elseif (Auth::admin() && $act === 'channel') {
+            $f = fn($k, $min, $max, $d) => max($min, min($max, (float)str_replace(',', '.', (string)($_POST[$k] ?? $d))));
+            setting_set('tg_ch_id', trim((string)($_POST['ch_id'] ?? '')));
+            setting_set('tg_ch_on', isset($_POST['ch_on']) ? '1' : '0');
+            setting_set('tg_ch_prefs', json_encode(['pre_on' => isset($_POST['pre_on']) ? 1 : 0, 'pre_p' => $f('pre_p', .7, .99, .9), 'pre_o' => $f('pre_o', 1, 5, 1.3), 'pre_val' => isset($_POST['pre_val']) ? 1 : 0,
+                'pre_h' => (int)$f('pre_h', 1, 48, 3), 'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .8, .99, .9), 'live_o' => $f('live_o', 1, 5, 1.2)]));
+            setting_set('tg_ch_err', '');
+            if (isset($_POST['test']) && setting('tg_ch_id', '') !== '') { try { Telegram::send((string)setting('tg_ch_id'), '🔔 OranLab kanal bağlantısı çalışıyor.'); flash('Kanala deneme mesajı gönderildi'); } catch (Throwable $e) { flash('Kanal: ' . $e->getMessage() . ' — botu kanala yönetici olarak eklediğinden emin ol.', 'err'); } }
+            else flash('Kanal ayarları kaydedildi');
+        } elseif (Auth::admin() && $act === 'broadcast') {
+            $txt = trim((string)($_POST['text'] ?? ''));
+            if ($txt !== '') { try { flash(Telegram::broadcast(str_replace("\r\n", "\n", $txt), isset($_POST['to_members']), isset($_POST['to_channel'])) . ' alıcıya gönderildi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); } }
+        }
         elseif ($act === 'test') { try { Telegram::send((string)DB::val('SELECT tg_chat FROM users WHERE id=?', [$me['id']]), '🔔 Deneme mesajı: OranLab bildirimleri çalışıyor.'); flash('Deneme mesajı gönderildi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); } }
         redirect(url('telegram'));
     }
