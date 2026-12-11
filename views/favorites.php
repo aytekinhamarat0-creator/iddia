@@ -23,17 +23,17 @@ $list = $tab === 'done' ? array_values(array_filter($all, fn($r) => $r['result']
 
 <?php if (!$list): ?>
   <div class="card empty"><b><?= $tab === 'done' ? 'Henüz sonuçlanan favorin yok' : 'Favori seçeneğin yok' ?></b>
-    <p>Oran tablosunda bir maç seç; yüzde kutularının köşesindeki <b>☆</b> işaretine dokun. Seçtiğin seçenek burada görünür, maç bitince tuttu mu tutmadı mı yazılır.</p>
-    <p><a class="btn primary" href="<?= url('sheet') ?>">Oran tablosuna git</a></p></div>
+    <p>Sinyaller sayfasında bir sinyalin yanındaki <b>☆</b> işaretine dokun. Seçtiğin seçenek burada görünür, maç bitince tuttu mu tutmadı mı yazılır.</p>
+    <p><a class="btn primary" href="<?= url('home') ?>">Sinyallere git</a></p></div>
 <?php else: ?>
 <section class="pn-card">
   <div class="ob-w" style="max-height:none"><table class="ob fvt">
-    <thead><tr><th class="l">Maç</th><th>Seçenek</th><th>Tablo</th><th>Oran</th><th>Durum</th></tr></thead>
+    <thead><tr><th class="l">Maç</th><th>Seçenek</th><th>Olasılık</th><th>Oran</th><th>Durum</th></tr></thead>
     <tbody>
     <?php $lastD = ''; foreach ($list as $r): $d = $r['kickoff'] ? substr($r['kickoff'], 0, 10) : '';
       $st = (int)($r['result'] ?? -1); $lv = $r['status'] && is_live($r); $nw = $lv ? Favorites::now($r) : null;
       if ($d !== $lastD): $lastD = $d; ?><tr class="ob-d"><td colspan="5"><?= $d ? h(rel_day($d)) : 'Maç kaydı silinmiş' ?></td></tr><?php endif; ?>
-      <tr class="<?= $r['result'] === null ? '' : ($st === 1 ? 'fv-ok' : ($st === 0 ? 'fv-no' : 'fv-void')) ?>" onclick="location.href='<?= h(url('sheet', ['id' => $r['fixture_id']])) ?>'">
+      <tr class="<?= $r['result'] === null ? '' : ($st === 1 ? 'fv-ok' : ($st === 0 ? 'fv-no' : 'fv-void')) ?>">
         <td class="l"><span class="ob-tm"><?php if ($lv): ?><span class="ob-lv"><?= live_label($r) ?></span><?php else: ?><?= $r['kickoff'] ? substr($r['kickoff'], 11, 5) : '' ?><?php endif; ?> <em><?= h(mb_strimwidth(league_name((string)$r['league_code'], $r), 0, 24, '…')) ?></em></span>
           <b><?= h((string)$r['home_name']) ?><?php if ($r['gh'] !== null): ?><span class="ob-sc"><?= (int)$r['gh'] ?></span><?php endif; ?></b>
           <b><?= h((string)$r['away_name']) ?><?php if ($r['ga'] !== null): ?><span class="ob-sc"><?= (int)$r['ga'] ?></span><?php endif; ?></b></td>
@@ -54,5 +54,5 @@ $list = $tab === 'done' ? array_values(array_filter($all, fn($r) => $r['result']
     </tbody>
   </table></div>
 </section>
-<p class="xs faint">"Tablo" sütunu, favoriye eklediğin anda oran tablosunun o seçenek için verdiği yüzdedir. Birim hesabı yalnız oranı bilinen seçeneklerde (MS, 2,5 Alt/Üst, KG) yapılır.</p>
+<p class="xs faint">"Olasılık" sütunu, favoriye eklediğin andaki sinyal yüzdesidir. Birim hesabı yalnız oranı bilinen seçeneklerde (MS, 2,5 Alt/Üst, KG) yapılır.</p>
 <?php endif; ?>

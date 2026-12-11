@@ -16,12 +16,12 @@ $fresh = $live['at'] && strtotime($live['at']) > time() - 600;
   </div>
   <div class="sig-l">
     <?php foreach (array_slice($ls, 0, 120) as $x): ?>
-    <a class="sig-r ls-r" href="<?= h(url('sheet', ['id' => $x['fid']])) ?>" data-p="<?= $x['p'] ?>" data-o="<?= $x['odd'] ?: 0 ?>" data-fid="<?= $x['fid'] ?>">
+    <div class="sig-r ls-r" data-p="<?= $x['p'] ?>" data-o="<?= $x['odd'] ?: 0 ?>" data-fid="<?= $x['fid'] ?>">
       <span class="sig-p <?= $x['p'] >= .9 ? '' : 'lo' ?>"><b><?= pct($x['p']) ?></b><small><?= $x['src'] === 'model' ? 'model' : 'arşiv ' . $x['n'] ?></small></span>
       <span class="sig-m"><em><?= h($x['m']) ?></em><b><?= h($x['home']) ?> <span class="ls-sc"><?= $x['gh'] ?>-<?= $x['ga'] ?></span> <?= h($x['away']) ?></b>
         <small><span class="ls-min"><?= h($x['min']) ?></span><?= $x['red'] ? ' · <span class="rc">' . (int)$x['red'] . '</span>' : '' ?> · <?= h(mb_strimwidth($x['league'], 0, 30, '…')) ?></small></span>
       <span class="sig-o"><?php if ($x['odd']): ?><b><?= odd($x['odd']) ?></b><?php if (!empty($x['odd0']) && abs($x['odd0'] - $x['odd']) >= 0.01): ?><small class="<?= $x['odd'] < $x['odd0'] ? 'dn' : 'up' ?>"><?= odd($x['odd0']) ?>'den <?= $x['odd'] < $x['odd0'] ? '▼' : '▲' ?></small><?php elseif (!empty($x['oat'])): ?><small>canlı</small><?php endif; ?><?php else: ?><i>–</i><?php endif; ?></span><span></span>
-    </a>
+    </div>
     <?php endforeach; ?>
   </div>
   <p class="sig-none" id="lsN" hidden>Bu filtrelere uyan canlı sinyal yok.</p>

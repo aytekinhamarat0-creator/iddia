@@ -7,7 +7,7 @@ final class Sync
     /** plan => [fikstür+oran aralığı (sn), canlı aralığı (sn)] */
     private const PACE = ['free' => [8 * 3600, 900], 'pro' => [2 * 3600, 60], 'ultra' => [3600, 30], 'mega' => [1800, 30]];
     /** Kaç gün ileriye bakılır; yakın günler her turda, uzak günler 6 saatte bir */
-    public const DAYS = 7;
+    public const DAYS = 2; // yalnız sinyallerin ihtiyacı: bugün + yarın
     private const NEAR = 2;
     private const FAR_EVERY = 6 * 3600;
     private const STALE_EVERY = 300;
@@ -53,7 +53,6 @@ final class Sync
             setting_set('last_error', date('d.m H:i') . ' · ' . $e->getMessage());
             $log[] = 'Hata: ' . $e->getMessage();
         }
-        $log[] = 'Sonuçlanan tahmin: ' . Tracker::settle();
         $log[] = 'Sonuçlanan favori: ' . Favorites::settle();
         $log[] = 'Sonuçlanan sinyal: ' . SignalLog::settle();
         try { if ($ex = Extras::tick()) $log[] = $ex; } catch (Throwable $e) { $log[] = 'Eksikler: ' . $e->getMessage(); }
