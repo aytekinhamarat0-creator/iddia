@@ -162,7 +162,7 @@ final class LiveSignals
         $list = [];
         foreach ($fx as $f) {
             // Skoru 5 dakikadır güncellenmeyen maç: durumdan emin değiliz, sinyal üretme
-            if (empty($f['updated_at']) || strtotime((string)$f['updated_at']) < time() - 300) continue;
+            if (empty($f['updated_at']) || strtotime((string)$f['updated_at']) < time() - 420) continue;
             $rem = self::remaining($f);
             if ($rem <= 0.03) continue;
             $lam = self::lambdas($f);
@@ -190,7 +190,7 @@ final class LiveSignals
             for ($k = 0; $k <= 2; $k++) { $L = $t0 + $k + 0.5; $lb = str_replace('.', ',', (string)$L); $mk["$lb Alt"] = fn($h, $a) => $h + $a < $L; }
             $arch = self::archive($f);
             // Canlı oran yalnız taze ise (son 5 dk) kullanılır; bahis şirketi pazarı kapattıysa eski oran gösterilmez
-            $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 300 ? (json_decode($f['lodds'], true) ?: []) : [];
+            $lo = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 420 ? (json_decode($f['lodds'], true) ?: []) : [];
             foreach ($mk as $lb => $c) {
                 // 1) Model: kalan süre + skor + kırmızı kart + baskı → Poisson
                 $pm = $pr($c); $p = $pm; $src = ['model']; $n = null; $pa = null; $pk = null;

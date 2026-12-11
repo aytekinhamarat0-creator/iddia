@@ -38,7 +38,7 @@ final class Signals
         foreach ($list as &$x) {
             $f = $fx[(int)$x['fid']] ?? null; if (!$f) continue;
             if ($live) {
-                $od = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 300 ? (json_decode($f['lodds'], true) ?: []) : []; $at = $f['lodds_at'];
+                $od = $f['lodds'] && strtotime((string)$f['lodds_at']) > time() - 420 ? (json_decode($f['lodds'], true) ?: []) : []; $at = $f['lodds_at'];
                 // Sinyal hesaplandıktan sonra skor değiştiyse ya da maç bittiyse bu sinyal artık geçersiz
                 if ((int)$f['gh'] !== (int)($x['gh'] ?? -1) || (int)$f['ga'] !== (int)($x['ga'] ?? -1) || !is_live($f)) { $x['stale'] = true; }
             }
