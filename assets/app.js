@@ -117,7 +117,8 @@ document.addEventListener('click',function(e){
   var pins={};try{pins=JSON.parse(localStorage.getItem('pins')||'{}')}catch(e){}
   function filt(){
     var shown=0;
-    rows.forEach(function(r){var st=r.dataset.st,ok=cur==='all'||(cur==='odds'?r.dataset.o==='1':st===cur);r.hidden=!ok;if(ok)shown++});
+    var qq=(document.getElementById('fsQ')||{}).value;qq=(qq||'').toLocaleLowerCase('tr').trim();
+    rows.forEach(function(r){var st=r.dataset.st,ok=(cur==='all'||(cur==='odds'?r.dataset.o==='1':st===cur))&&(!qq||(r.dataset.q||'').indexOf(qq)>-1);r.hidden=!ok;if(ok)shown++});
     fs.querySelectorAll('.fs-lg').forEach(function(g){g.hidden=!g.querySelector('.fs-r:not([hidden])')});
     fs.classList.toggle('show-odds',cur==='odds');
     document.getElementById('fsNone').hidden=!!shown||!rows.length;
@@ -134,6 +135,7 @@ document.addEventListener('click',function(e){
     try{var q=new URLSearchParams(location.search);if(cur==='all')q.delete('f');else q.set('f',cur);history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}catch(x){}});
   fs.addEventListener('click',function(e){var b=e.target.closest('.fs-pin');if(!b)return;e.preventDefault();e.stopPropagation();
     var id=b.dataset.pin;if(pins[id])delete pins[id];else pins[id]=1;try{localStorage.setItem('pins',JSON.stringify(pins))}catch(x){}pinList()});
+  var q=document.getElementById('fsQ');if(q)q.addEventListener('input',filt);
   filt();
   if(fs.dataset.live!=='1')return;
   function upd(d){
