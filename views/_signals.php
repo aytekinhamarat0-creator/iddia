@@ -3,7 +3,7 @@ $gOf = []; foreach (Sheet::groups() as $gn => $cols) foreach ($cols as $lb => $_
 $sgGroups = ['Maç sonucu' => 'Maç sonucu', 'Gol' => 'Gol', 'Toplam gol' => 'Gol', 'İlk yarı' => 'İlk yarı', 'İY / MS' => 'İlk yarı', 'Korner' => 'Korner', 'Kart' => 'Kart', 'Şut' => 'Şut', 'Topla oynama' => 'Şut']; ?>
 <section class="sig" id="sig" data-day="<?= h($sd) ?>">
   <div class="sig-h">
-    <div class="sig-t"><span class="sig-k"><i></i>Sinyal · <?= h(rel_day($sd)) ?></span>
+    <div class="sig-t"><span class="sig-k"><i></i>Sinyal · <?= $sd === 'soon' ? 'önümüzdeki ' . Signals::SOON_H . ' saat' : h(rel_day($sd)) ?></span>
       <b id="sigT"><?= $sig === null ? 'Sinyaller hesaplanıyor' : 'Sinyaller' ?></b>
       <small>Benzer maçlar + piyasa + takım modeli · <a href="<?= url('signal_stats') ?>">sinyal karnesi</a><?= $sig ? ' · ' . substr($sig['at'], 11, 5) . ' itibarıyla' : '' ?></small></div>
     <a class="sig-tg" href="<?= url('telegram') ?>"><?= icon('send') ?><span>Telegram'a bağla</span></a>
@@ -24,13 +24,13 @@ $sgGroups = ['Maç sonucu' => 'Maç sonucu', 'Gol' => 'Gol', 'Toplam gol' => 'Go
       <span class="sig-p <?= $x['p'] >= .9 ? '' : 'lo' ?>"><b><?= pct($x['p']) ?></b><small>en az <?= pct($lbv) ?></small></span>
       <span class="sig-m"><em><?= h($x['m']) ?></em><?php if ($ev !== null && $ev > 0.02): ?><span class="bd val">değer +<?= number_format($ev * 100, 0) ?>%</span><?php endif; ?><?php if ($ag === 1): ?><span class="bd ag">uyumlu</span><?php elseif ($ag === -1): ?><span class="bd bad">çelişkili</span><?php endif; ?>
         <b><?= h($x['home']) ?> – <?= h($x['away']) ?></b><small><?= substr($x['kickoff'], 11, 5) ?> · <?= h(mb_strimwidth($x['league'], 0, 30, '…')) ?> · <?= $x['hit'] ?>/<?= $x['n'] ?> maç<?= !empty($x['inj']) ? ' · <span class="inj">' . h($x['inj']) . '</span>' : '' ?></small></span>
-      <span class="sig-o"><?= $x['odd'] ? odd($x['odd']) : '<i>–</i>' ?></span>
+      <span class="sig-o"><?php if ($x['odd']): ?><b><?= odd($x['odd']) ?></b><?php if (!empty($x['odd0']) && abs($x['odd0'] - $x['odd']) >= 0.01): ?><small class="<?= $x['odd'] < $x['odd0'] ? 'dn' : 'up' ?>"><?= odd($x['odd0']) ?>'den <?= $x['odd'] < $x['odd0'] ? '▼' : '▲' ?></small><?php elseif (!empty($x['oat'])): ?><small><?= substr($x['oat'], 11, 5) ?></small><?php endif; ?><?php else: ?><i>–</i><?php endif; ?></span>
       <?php if (Favorites::valid($x['m'])): ?><button type="button" class="fav <?= isset($favAll[$x['fid'] . '|' . $x['m']]) ? 'on' : '' ?>" data-fav="<?= h($x['m']) ?>" data-fid="<?= $x['fid'] ?>" data-pr="<?= $x['p'] ?>" data-n="<?= $x['n'] ?>" aria-label="Favorilere ekle"><?= icon('star') ?></button><?php else: ?><span></span><?php endif; ?>
     </a>
     <?php endforeach; ?>
   </div>
   <p class="sig-none" id="sigN" hidden>Bu filtrelere uyan sinyal yok. Olasılığı düşür ya da oran sınırını kaldır.</p>
   <button type="button" class="sig-all" id="sigA" hidden></button>
-  <?php elseif ($sig !== null): ?><p class="sig-none">Bu gün için %<?= (int)(Signals::STORE_P * 100) ?>+ sinyal yok.</p><?php endif; ?>
+  <?php elseif ($sig !== null): ?><p class="sig-none"><?= $sd === 'soon' ? 'Önümüzdeki ' . Signals::SOON_H . ' saatte başlayacak maçlarda %' . (int)(Signals::STORE_P * 100) . '+ sinyal yok. Sonraki günlere üstteki sekmelerden bakabilirsin.' : 'Bu gün için %' . (int)(Signals::STORE_P * 100) . '+ sinyal yok.' ?></p><?php endif; ?>
 </section>
 

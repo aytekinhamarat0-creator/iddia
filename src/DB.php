@@ -72,6 +72,8 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v10: oranın çekildiği an
+        try { self::pdo()->exec('ALTER TABLE fixtures ADD COLUMN odds_at DATETIME NULL'); } catch (PDOException $e) { /* zaten var */ }
         // v9: Telegram bağlantısı
         foreach (['tg_chat VARCHAR(32) NULL', 'tg_code VARCHAR(16) NULL', 'tg_prefs TEXT NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE users ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v9: canlı istatistik (baskı endeksi)

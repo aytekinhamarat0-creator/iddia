@@ -232,7 +232,7 @@ final class Sync
         $old = DB::one('SELECT o1, ox, o2, oov, oun FROM fixtures WHERE api_id=?', [$id]);
         if (!$o || !$old) return false;
         $xo = self::extraOdds($bets);
-        DB::update('fixtures', $o + ($xo ? ['xodds' => json_encode($xo, JSON_UNESCAPED_UNICODE)] : []), 'api_id=?', [$id]);
+        DB::update('fixtures', $o + ['odds_at' => date('Y-m-d H:i:s')] + ($xo ? ['xodds' => json_encode($xo, JSON_UNESCAPED_UNICODE)] : []), 'api_id=?', [$id]);
         $chg = false;
         foreach (OddsMove::KEYS as $k) if (isset($o[$k]) && abs((float)$old[$k] - $o[$k]) > .001) $chg = true;
         if (isset($o['o1']) && $chg) {

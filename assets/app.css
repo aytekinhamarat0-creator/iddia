@@ -629,3 +629,7 @@ html[data-theme=dark] .bd.val{background:rgba(251,191,36,.15);color:#fbbf24}
 .cpn-r .dnv{color:var(--dn);white-space:nowrap}
 .cpn-t{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
 .cpn-t b{color:var(--txt)}
+.sig-o{text-align:right;line-height:1.2}
+.sig-o b{display:block;font-size:14px;font-weight:750;color:var(--txt)}
+.sig-o small{display:block;font-size:10px;font-weight:600;color:var(--faint);white-space:nowrap}
+.sig-o small.dn{color:var(--dn)}.sig-o small.up{color:var(--up)}

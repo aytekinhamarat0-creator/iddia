@@ -144,16 +144,26 @@ case 'board':
     redirect(url('matches'));
 
 case 'home':
-    // Sinyaller: seçilen günün %70+ olasılıkları (filtreler sayfada)
+    // Sinyaller: canlı + önümüzdeki 3 saatte başlayacak maçlar (varsayılan) ya da seçilen gün
     $days = [];
     for ($i = 0; $i < Sync::DAYS; $i++) $days[] = date('Y-m-d', strtotime("+$i day"));
-    $gd = in_array($_GET['d'] ?? '', $days, true) ? $_GET['d'] : $days[0];
-    $sig = Signals::day($gd);
-    $sigN = [];
+    $gd = ($_GET['d'] ?? 'soon') === 'soon' ? 'soon' : (in_array($_GET['d'], $days, true) ? $_GET['d'] : 'soon');
+    if ($gd === 'soon') {
+        $to = date('Y-m-d H:i:s', strtotime('+' . Signals::SOON_H . ' hours')); $now = date('Y-m-d H:i:s');
+        $l = [];
+        foreach ([$days[0], $days[1]] as $x) foreach (Signals::day($x)['list'] ?? [] as $r) if ($r['kickoff'] > $now && $r['kickoff'] <= $to) $l[] = $r;
+        usort($l, fn($a, $b) => [$b['lb'], $b['p']] <=> [$a['lb'], $a['p']]);
+        $s0 = Signals::day($days[0]);
+        $sig = ['at' => $s0['at'] ?? null, 'list' => $l, 'fixtures' => 0];
+    } else $sig = Signals::day($gd);
+    $sigN = ['soon' => null];
     foreach ($days as $x) { $sd = Signals::day($x); $sigN[$x] = $sd ? count(array_filter($sd['list'], fn($r) => $r['p'] >= Signals::MIN_P)) : null; }
+    if ($sig) $sig['list'] = Signals::withCurrentOdds($sig['list']);
+    $sigN['soon'] = $gd === 'soon' ? count(array_filter($sig['list'], fn($r) => $r['p'] >= Signals::MIN_P)) : null;
     $favAll = [];
     foreach (DB::all('SELECT fixture_id, market FROM favorites WHERE user_id=? AND result IS NULL', [(int)Auth::user()['id']]) as $r) $favAll[$r['fixture_id'] . '|' . $r['market']] = true;
     $live = LiveSignals::get();
+    $live['list'] = Signals::withCurrentOdds($live['list'] ?? [], true);
     view('home', compact('days', 'gd', 'sig', 'sigN', 'favAll', 'live'));
     break;
 
@@ -195,6 +205,7 @@ case 'signal_stats':
 case 'live_sig':
     // Sinyaller sayfasındaki canlı blok (30 sn'de bir yenilenir)
     $live = LiveSignals::get();
+    $live['list'] = Signals::withCurrentOdds($live['list'] ?? [], true);
     header('Content-Type: text/html; charset=utf-8');
     require ROOT . '/views/_live_signals.php';
     exit;
@@ -238,7 +249,7 @@ case 'telegram':
             try { flash('Bot bağlandı: @' . Telegram::setup((string)($_POST['token'] ?? ''), $base)); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
         } elseif ($act === 'prefs') {
             $f = fn($k, $min, $max, $d) => max($min, min($max, (float)str_replace(',', '.', (string)($_POST[$k] ?? $d))));
-            $pr = ['pre_on' => isset($_POST['pre_on']) ? 1 : 0, 'pre_p' => $f('pre_p', .7, .99, .9), 'pre_o' => $f('pre_o', 1, 5, 1.3), 'pre_val' => isset($_POST['pre_val']) ? 1 : 0, 'pre_h' => (int)$f('pre_h', 1, 48, 6),
+            $pr = ['pre_on' => isset($_POST['pre_on']) ? 1 : 0, 'pre_p' => $f('pre_p', .7, .99, .9), 'pre_o' => $f('pre_o', 1, 5, 1.3), 'pre_val' => isset($_POST['pre_val']) ? 1 : 0, 'pre_h' => (int)$f('pre_h', 1, 48, 3),
                    'live_on' => isset($_POST['live_on']) ? 1 : 0, 'live_p' => $f('live_p', .8, .99, .9), 'live_o' => $f('live_o', 1, 5, 1.2)];
             DB::update('users', ['tg_prefs' => json_encode($pr)], 'id=?', [$me['id']]);
             flash('Bildirim ayarların kaydedildi');

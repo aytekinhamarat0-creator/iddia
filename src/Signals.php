@@ -12,7 +12,35 @@ final class Signals
     public const STORE_P = 0.70;
     public const MIN_P = 0.90;   // varsayılan görünüm
     public const MIN_N = 20;
-    private const NEAR_TTL = 1800;   // bugün ve yarın: 30 dk
+    /** Sinyaller sayfasının varsayılanı: kaç saat içinde başlayacak maçlar */
+    public const SOON_H = 3;
+
+    /**
+     * Gösterim anında güncel oranı ekle: odd = şimdiki oran, odd0 = sinyal hesaplandığındaki oran, oat = oran saati.
+     * Canlıda canlı oran (2 dk'da bir), maç öncesinde son bülten oranı kullanılır. Değer de güncel orana göre yeniden hesaplanır.
+     */
+    public static function withCurrentOdds(array $list, bool $live = false): array
+    {
+        $ids = array_values(array_unique(array_column($list, 'fid')));
+        if (!$ids) return $list;
+        $fx = [];
+        foreach (array_chunk($ids, 500) as $ch) foreach (DB::all('SELECT api_id, o1, ox, o2, oov, oun, oby, obn, xodds, odds_at, lodds, lodds_at FROM fixtures WHERE api_id IN (' . DB::in($ch) . ')', $ch) as $r) $fx[(int)$r['api_id']] = $r;
+        foreach ($list as &$x) {
+            $f = $fx[(int)$x['fid']] ?? null; if (!$f) continue;
+            if ($live) { $od = $f['lodds'] ? (json_decode($f['lodds'], true) ?: []) : []; $at = $f['lodds_at']; }
+            else {
+                $od = $f['xodds'] ? (json_decode($f['xodds'], true) ?: []) : [];
+                foreach (Favorites::ODD as $lb => $col) if (empty($od[$lb]) && !empty($f[$col])) $od[$lb] = (float)$f[$col];
+                $at = $f['odds_at'];
+            }
+            $cur = isset($od[$x['m']]) ? (float)$od[$x['m']] : null;
+            $x['odd0'] = $x['odd'] ?? null;
+            if ($cur) { $x['odd'] = $cur; $x['ev'] = round($x['p'] * $cur - 1, 4); }
+            $x['oat'] = $at;
+        }
+        return $list;
+    }
+    private const NEAR_TTL = 900;    // bugün ve yarın: 15 dk
     private const FAR_TTL = 6 * 3600; // sonraki günler: 6 saat
     private const BUDGET = 20;       // bir turda en fazla saniye
 
