@@ -63,6 +63,7 @@ final class Sync
         }
         $log[] = 'Sonuçlanan favori: ' . Favorites::settle();
         $log[] = 'Sonuçlanan sinyal: ' . SignalLog::settle();
+        try { $log[] = 'Telegram sonuç: ' . Telegram::results(); } catch (Throwable $e) { $log[] = 'Telegram sonuç hatası: ' . $e->getMessage(); }
         try { if ($ex = Extras::tick()) $log[] = $ex; } catch (Throwable $e) { $log[] = 'Eksikler: ' . $e->getMessage(); }
         try { if ($sg = Signals::tick()) $log[] = $sg; } catch (Throwable $e) { $log[] = 'Sinyal: ' . $e->getMessage(); }
         try { if ($t = Telegram::notify('pre')) $log[] = "Telegram: $t"; } catch (Throwable $e) { $log[] = 'Telegram: ' . $e->getMessage(); }

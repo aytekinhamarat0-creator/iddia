@@ -72,6 +72,8 @@ final class DB
         foreach ($t as $sql) self::pdo()->exec("CREATE TABLE IF NOT EXISTS $sql$E");
         // v2: oran hareketinde 2,5 Alt da izlenir
         try { self::pdo()->exec("ALTER TABLE odds_history ADD COLUMN oun $D NULL"); } catch (PDOException $e) { /* zaten var */ }
+        // v15: bildirilen sinyalin mesaj numarası → sonuçlanınca ✅ / ❌ ile yanıtlanır
+        foreach (['chat VARCHAR(40) NULL', 'msg_id BIGINT NULL', 'odd DOUBLE NULL', 'res SMALLINT NULL'] as $col) { try { self::pdo()->exec("ALTER TABLE tg_sent ADD COLUMN $col"); } catch (PDOException $e) { /* zaten var */ } }
         // v14: Telegram canlı bildirim herkes için %75+ ve en az 1.40 oran (kanal dahil)
         if (!self::val("SELECT v FROM settings WHERE k = 'tg_live_v14'")) {
             $fix = function (?string $j): string { $p = json_decode((string)$j, true) ?: []; $p['live_on'] = 1; $p['live_p'] = 0.75; $p['live_o'] = 1.40; return json_encode($p); };

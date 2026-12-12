@@ -50,7 +50,7 @@
   </form>
   <?php if (Auth::admin()): $ch = Telegram::channel(); $cp = $ch['prefs'];
     $sel = function (string $n, array $opts, $cur, bool $pctv = false) { $o = '<select name="' . $n . '">'; foreach ($opts as $v) $o .= '<option value="' . $v . '"' . (abs((float)$cur - $v) < .001 ? ' selected' : '') . '>' . ($pctv ? '%' . ($v * 100) : ($v == 1 ? 'Hepsi' : number_format($v, 2, ',', ''))) . '</option>'; return $o . '</select>'; };
-    $tl = ['welcome' => 'Hoş geldin mesajı', 'pre_head' => 'Maç öncesi başlık', 'pre_line' => 'Maç öncesi sinyal satırı', 'live_head' => 'Canlı başlık', 'live_line' => 'Canlı sinyal satırı', 'footer' => 'Alt bilgi', 'help' => 'Yardım (/yardim)']; ?>
+    $tl = ['welcome' => 'Hoş geldin mesajı', 'pre_head' => 'Maç öncesi başlık', 'pre_line' => 'Maç öncesi sinyal satırı', 'live_head' => 'Canlı başlık', 'live_line' => 'Canlı sinyal satırı', 'win' => 'Sonuç: kazandı (✅)', 'lose' => 'Sonuç: kaybetti (❌)', 'footer' => 'Alt bilgi', 'help' => 'Yardım (/yardim)']; ?>
   <div class="tg-adm">
     <h2 class="tg-h">Bot yönetimi</h2>
 

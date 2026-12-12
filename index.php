@@ -206,7 +206,7 @@ case 'telegram':
             $chat = (string)DB::val('SELECT tg_chat FROM users WHERE id=?', [$me['id']]);
             $pre = array_slice(Signals::withCurrentOdds(Signals::day(date('Y-m-d'))['list'] ?? []), 0, 2) ?: [['kickoff' => date('Y-m-d') . ' 20:00:00', 'home' => 'Galatasaray', 'away' => 'Fenerbahçe', 'm' => '2,5 Üst', 'p' => .91, 'lb' => .84, 'odd' => 1.55, 'ev' => .41, 'league' => 'Süper Lig']];
             $live = [['min' => "67'", 'home' => 'Beşiktaş', 'away' => 'Trabzonspor', 'gh' => 1, 'ga' => 0, 'm' => '1-X', 'p' => .93, 'odd' => 1.12]];
-            try { Telegram::send($chat, Telegram::render('pre', $pre)); Telegram::send($chat, Telegram::render('live', $live)); flash('Önizleme Telegram\'ına gönderildi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
+            try { Telegram::send($chat, Telegram::render('pre', $pre)); $mid = Telegram::send($chat, Telegram::render('live', $live)); Telegram::send($chat, Telegram::fill(Telegram::tpl('win'), ['home' => 'Beşiktaş', 'away' => 'Trabzonspor', 'gh' => 2, 'ga' => 0, 'm' => '1-X', 'odd' => 1.45]), $mid); flash('Önizleme Telegram\'ına gönderildi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
         } elseif (Auth::admin() && $act === 'profile') {
             try { Telegram::profile(trim((string)($_POST['name'] ?? '')), trim((string)($_POST['short'] ?? '')), trim((string)($_POST['desc'] ?? ''))); flash('Bot profili güncellendi'); } catch (Throwable $e) { flash($e->getMessage(), 'err'); }
         } elseif (Auth::admin() && $act === 'channel') {

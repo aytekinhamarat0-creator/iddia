@@ -48,9 +48,13 @@ final class Telegram
         return $c;
     }
 
-    public static function send(string $chat, string $html): void
+    /** Mesaj gönder, mesaj numarasını döndür. $reply verilirse o mesaja yanıt olarak gider */
+    public static function send(string $chat, string $html, ?int $reply = null): ?int
     {
-        self::api('sendMessage', ['chat_id' => $chat, 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true]);
+        $p = ['chat_id' => $chat, 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
+        if ($reply) $p['reply_parameters'] = ['message_id' => $reply, 'allow_sending_without_reply' => true];
+        $j = self::api('sendMessage', $p);
+        return isset($j['result']['message_id']) ? (int)$j['result']['message_id'] : null;
     }
 
     /* ---------- Şablonlar ---------- */
@@ -60,6 +64,8 @@ final class Telegram
         'live_head' => "🔴 <b>Canlı sinyal</b>",
         'pre_line'  => "⚽ <b>{saat}</b> {ev} – {dep}\n   ➜ <b>{secenek}</b> · %{olasilik} (en az %{en_az}){oran}{deger}",
         'live_line' => "🔴 <b>{dakika}</b> {ev} <b>{skor}</b> {dep}\n   ➜ <b>{secenek}</b> · %{olasilik} (model %{model}){oran}",
+        'win'       => "✅ <b>KAZANDI</b>\n{ev} <b>{skor}</b> {dep}\n   ➜ {secenek}{oran}",
+        'lose'      => "❌ <b>KAYBETTİ</b>\n{ev} <b>{skor}</b> {dep}\n   ➜ {secenek}{oran}",
         'footer'    => "<a href=\"{link}\">OranLab'da aç</a>",
         'help'      => "📘 <b>Komutlar</b>\n/sinyal – önümüzdeki 3 saatin en güçlü sinyalleri\n/canli – şu anki canlı sinyaller\n/kupon – yaklaşan kupon\n/durum – bağlantı ve filtrelerin\n/dur – bildirimleri kapat",
     ];
@@ -196,8 +202,8 @@ final class Telegram
             }
             if (!$pick) continue;
             try {
-                self::send($t['chat'], self::render($kind, array_values($pick)));
-                foreach (array_keys($pick) as $k) DB::insert('tg_sent', ['user_id' => $t['uid'], 'k' => $k, 'sent_at' => date('Y-m-d H:i:s')]);
+                $mid = self::send($t['chat'], self::render($kind, array_values($pick)));
+                foreach ($pick as $k => $x) DB::insert('tg_sent', ['user_id' => $t['uid'], 'k' => $k, 'sent_at' => date('Y-m-d H:i:s'), 'chat' => $t['chat'], 'msg_id' => $mid, 'odd' => $x['odd'] ?? null]);
                 $sent += count($pick);
             } catch (Throwable $e) {
                 if ($t['uid'] && (stripos($e->getMessage(), 'blocked') !== false || stripos($e->getMessage(), 'chat not found') !== false)) DB::update('users', ['tg_chat' => null], 'id=?', [$t['uid']]);
@@ -206,5 +212,43 @@ final class Telegram
         }
         DB::q('DELETE FROM tg_sent WHERE sent_at < ?', [date('Y-m-d H:i:s', strtotime('-3 days'))]);
         return $sent;
+    }
+
+    /**
+     * Bildirilen sinyal sonuçlanınca aynı mesaja yanıt olarak ✅ KAZANDI / ❌ KAYBETTİ gönder.
+     * Sonuç sinyal karnesinden (signal_log) alınır; karnede yoksa skordan hesaplanır.
+     */
+    public static function results(): int
+    {
+        if (!self::ready() || setting('tg_results', '1') !== '1') return 0;
+        $rows = DB::all('SELECT * FROM tg_sent WHERE res IS NULL AND msg_id IS NOT NULL ORDER BY id LIMIT 200');
+        $n = 0; $fx = [];
+        foreach ($rows as $r) {
+            $parts = explode('|', (string)$r['k'], 3);
+            if (count($parts) < 3) { DB::update('tg_sent', ['res' => 3], 'id=?', [$r['id']]); continue; }
+            [$kind, $fid, $m] = $parts; $fid = (int)$fid;
+            $f = $fx[$fid] ??= DB::one('SELECT api_id, home_name, away_name, gh, ga, hth, hta, status FROM fixtures WHERE api_id=?', [$fid]);
+            if (!$f) { DB::update('tg_sent', ['res' => 3], 'id=?', [$r['id']]); continue; }
+            if (!in_array($f['status'], ['FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO'], true)) continue; // maç bitmedi
+            $res = DB::val('SELECT result FROM signal_log WHERE fixture_id=? AND market=? AND result IS NOT NULL ORDER BY (kind = ?) DESC LIMIT 1', [$fid, $m, $kind]);
+            if ($res === null && Market::scoreOnly($m) && $f['gh'] !== null) {
+                $v = Market::hit($m, ['fthg' => $f['gh'], 'ftag' => $f['ga'], 'hthg' => $f['hth'], 'htag' => $f['hta']]);
+                if ($v !== null) $res = $v ? 1 : 0;
+            }
+            if ($res === null) {
+                if (strtotime((string)$r['sent_at']) < time() - 86400) DB::update('tg_sent', ['res' => 3], 'id=?', [$r['id']]); // sonuç gelmedi: bırak
+                continue;
+            }
+            $res = (int)$res;
+            if ($res === 2 || !in_array($f['status'], ['FT', 'AET', 'PEN'], true)) { DB::update('tg_sent', ['res' => 2], 'id=?', [$r['id']]); continue; } // ertelendi / geçersiz
+            $x = ['home' => $f['home_name'], 'away' => $f['away_name'], 'gh' => $f['gh'], 'ga' => $f['ga'], 'm' => $m, 'odd' => $r['odd']];
+            try {
+                self::send((string)$r['chat'], self::fill(self::tpl($res === 1 ? 'win' : 'lose'), $x), (int)$r['msg_id']);
+                $n++;
+            } catch (Throwable $e) { /* sohbet kapalı olabilir */ }
+            DB::update('tg_sent', ['res' => $res], 'id=?', [$r['id']]);
+            usleep(40000);
+        }
+        return $n;
     }
 }
